@@ -17,7 +17,7 @@ const PROBE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSear
 let room = null, table = null, solo = false, code = null, mode = 'home', joining = false, lastTurn = null, wake = null;
 
 app.innerHTML = `
-<header><button class="ib" id="out" hidden aria-label="Ieși de la masă">${icon('back')}</button><span id="net" hidden>Fără net, reîncerc…</span><i></i><button class="ib" id="snd" aria-label="Sunet">${icon(sfx.on ? 'sound' : 'mute')}</button><button class="ib" id="how" aria-label="Cum se joacă">${icon('help')}</button></header>
+<header><button class="ib" id="out" hidden aria-label="Ieși de la masă">${icon('back')}</button><span id="net" hidden>N-am legătură, reîncerc…</span><i></i><button class="ib" id="snd" aria-label="Sunet">${icon(sfx.on ? 'sound' : 'mute')}</button><button class="ib" id="how" aria-label="Cum se joacă">${icon('help')}</button></header>
 <main id="home"><h1 class="rack" aria-label="Capac"></h1><p id="lead"></p>
   <form id="start" autocomplete="off"><label class="me"><button type="button" class="lid" id="mylid" aria-label="Schimbă-ți capacul"></button><input id="name" maxlength="14" placeholder="Cum te cheamă?" aria-label="Numele tău" enterkeyhint="go"></label>
     <button class="btn main" id="go">Joacă cu prietenii</button><button type="button" class="btn soft" id="bots">Joacă singur, cu boți</button><button type="button" class="lnk" id="code">Am un cod</button></form>
@@ -68,7 +68,7 @@ async function enter(c, made) {
   if (room || joining) return; joining = true; code = c; solo = false; const who = await identity(c); made = made || !!who.old?.made; joining = false; for (const k of Object.keys(localStorage)) if (k.startsWith('capac:masa:') && !k.endsWith(c)) { try { if (Date.now() - JSON.parse(localStorage[k]).at > 864e5) localStorage.removeItem(k); } catch { } }
   if (location.hash !== '#' + c) history.pushState({ in: 1 }, '', '#' + c); else history.replaceState({ in: 1 }, '', '#' + c);
   screen('lobby'); letters(c); $('.seats').innerHTML = ''; $('#begin').hidden = true; $('#hint').textContent = made ? 'Pregătesc masa…' : 'Caut masa…'; $('#lead').textContent = 'Codul mesei e pe borcane.';
-  room = new Room({ code: c, made, me: { ...me, name: me.name.trim(), id: who.id }, brokers: PROBE ? PROBE.split(',') : undefined, save: o => store.set('masa:' + c, { ...o, made }), load: () => who.old, onView, onEmo, onErr, onLink }); const r = room; room.open().catch(e => { console.error(e); if (room === r) { onErr('Nu pot deschide masa. Mai încearcă.'); leave(); } });
+  room = new Room({ code: c, made, me: { ...me, name: me.name.trim(), id: who.id }, brokers: PROBE ? PROBE.split(',') : undefined, save: o => store.set('masa:' + c, { ...o, made }), load: () => who.old, onView, onEmo, onErr, onLink }); const r = room; onLink(0); room.open().catch(e => { console.error(e); if (room === r) { onErr('Nu pot deschide masa. Mai încearcă.'); leave(); } });
 }
 function alone() { if (room) return; solo = true; code = null; if (location.hash !== '#singur') history.pushState({ in: 1 }, '', '#singur'); room = new Room({ code: null, made: true, bots: 3, me: { ...me, name: me.name.trim() || 'Tu', id: 'eu' }, onView, onEmo, onErr }); room.open(); room.act({ a: 'start' }); }
 function leave(back = true) { if (!room) return; const r = room; room = null; r.close(); table?.destroy(); table = null; lastTurn = null; wake?.release?.().catch(() => { }); wake = null; document.title = 'Capac'; $('#net').hidden = true; screen('home'); if (back) history.replaceState(null, '', location.pathname + location.search); }
@@ -80,7 +80,7 @@ const hashCode = () => { const c = location.hash.slice(1).toUpperCase(); return 
 function invited(c) { code = c; letters(c); if (me.name.trim()) enter(c); else screen('join'); }
 
 /* ---- ce vine de la masă ---- */
-let linkT; const onLink = up => { clearTimeout(linkT); if (up) $('#net').hidden = true; else linkT = setTimeout(() => { if (room && !room.ch?.up) $('#net').hidden = false; }, 2500); };
+let linkT; const onLink = up => { clearTimeout(linkT); if (up) $('#net').hidden = true; else linkT = setTimeout(() => { if (room && !room.ch?.up) $('#net').hidden = false; }, 4500); };
 const onErr = t => { if (mode === 'table' && table) table.fail(t); else toast(t); }, onEmo = (id, k) => { if (mode === 'table') table?.bubble(id, k, true); };
 function onView(v) {
   if (!room && !solo) return;

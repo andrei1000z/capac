@@ -1,7 +1,8 @@
 /* Legătura dintre jucători. Site-ul e static, deci mesajele trec prin servere publice MQTT.
-   Le folosim pe toate deodată: dacă unul cade, jocul nu simte. Tot ce pleacă e criptat cu codul mesei. */
+   Le folosim pe toate deodată: dacă unul cade sau rețeaua îl blochează, jocul nu simte. Ultimul merge pe 443,
+   portul obișnuit al site-urilor, pentru Wi-Fi-uri de școală sau de birou. Tot ce pleacă e criptat cu codul mesei. */
 
-export const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', { url: 'wss://public.cloud.shiftr.io:443/mqtt', user: 'public', pass: 'public' }]; /* contul public, anunțat chiar de shiftr.io */
 const enc = new TextEncoder(), dec = new TextDecoder();
 export const rid = (n = 10) => { const a = 'abcdefghijkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => a[x % a.length]).join(''); };
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
@@ -15,12 +16,12 @@ function packet(type, ...parts) {
 
 /* Un singur server: atât MQTT cât ne trebuie (conectare, abonare, publicare, ping). */
 class Broker {
-  constructor(url, topic, onData, onState) { Object.assign(this, { url, topic, onData, onState, up: false, tries: 0, dead: false }); this.open(); }
+  constructor(at, topic, onData, onState) { Object.assign(this, { url: at.url || at, user: at.user, pass: at.pass, topic, onData, onState, up: false, tries: 0, dead: false }); this.open(); }
   open() {
     if (this.dead) return; let w; this.buf = new Uint8Array(0);
     try { w = this.w = new WebSocket(this.url, 'mqtt'); } catch { return this.retry(); }
     w.binaryType = 'arraybuffer'; this.last = Date.now(); const give = setTimeout(() => w.close(), 9000);
-    w.onopen = () => w.send(packet(0x10, str('MQTT'), [4, 2, 0, 30], str('capac' + rid(12))));
+    w.onopen = () => w.send(packet(0x10, str('MQTT'), [4, this.user ? 0xC2 : 2, 0, 30], str('capac' + rid(12)), this.user ? [...str(this.user), ...str(this.pass)] : []));
     w.onmessage = e => { this.last = Date.now(); this.feed(new Uint8Array(e.data), () => { clearTimeout(give); this.tries = 0; }); };
     w.onclose = w.onerror = () => { clearTimeout(give); if (this.w !== w) return; this.w = null; this.set(false); this.retry(); };
   }
