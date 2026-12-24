@@ -7,7 +7,7 @@ export const MAX_PLAYERS = 8;
 export const HAND = 5;
 
 export const TIME = {
-  react: 3400,   // cât ai la dispoziție să spui „Ba nu!”
+  react: 3800,   // cât ai la dispoziție să spui „Ba nu!”
   gift: 14000,
   peek: 16000,
   pick: 9000,

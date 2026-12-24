@@ -78,7 +78,7 @@ export class Table {
   marks() {
     const v = this.view; for (const p of this.opp || []) {
       const el = this.spots[p].el, s = this.who(p), out = this.m.out.includes(p), can = (this.mode === 'target') && this.targets().includes(p); el.className = 'who' + (this.m.turn === p && !out ? ' now' : '') + (out ? ' out' : '') + (can ? ' can' : '') + (!s.on && !out ? ' off' : '');
-      el.querySelector('.ct').textContent = out ? '' : this.m.count[p] ?? 0; el.querySelector('.nm').textContent = s.on || s.bot ? s.name : s.name + ' (fără net)'; el.setAttribute('aria-label', `${s.name}, ${out ? 'a ieșit' : num(this.m.count[p] ?? 0, 'o carte', 'cărți')}`);
+      el.querySelector('.ct').textContent = out ? '' : this.m.count[p] ?? 0; el.setAttribute('aria-label', `${s.name}, ${s.on || s.bot ? '' : 'fără net, '}${out ? 'a ieșit' : num(this.m.count[p] ?? 0, 'o carte', 'cărți')}`);
     }
     this.root.classList.toggle('mine', this.m.turn === this.me && v.g.phase === 'play');
   }
@@ -122,7 +122,7 @@ export class Table {
   hand() { return [...this.cards.values()].filter(c => !this.away.has(c.i)).sort((a, b) => ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || a.i - b.i); }
   addCard(c, at) { let k = this.cards.get(c.i); if (k) return k; const el = cardEl(c.t), body = new Body(el, at || { x: this.W / 2, y: this.H + this.ch, s: 1 }); this.layer.append(el); k = { ...c, el, body }; this.cards.set(c.i, k); this.focusable(k); return k; }
   /* cartea se poate alege și din tastatură sau cu cititorul de ecran */
-  focusable(c) { const e = c.el; e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${NAME[c.t]}. ${WHAT[c.t]}`); e.onclick = ev => { if (ev.detail === 0 && this.cards.has(c.i)) this.select(this.sel === c.i ? null : c.i); }; e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.select(this.sel === c.i ? null : c.i); } }; }
+  focusable(c) { const e = c.el; e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${NAME[c.t].replace(/!?$/, x => x || '.')} ${WHAT[c.t]}`); e.onclick = ev => { if (ev.detail === 0 && this.cards.has(c.i)) this.select(this.sel === c.i ? null : c.i); }; e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.select(this.sel === c.i ? null : c.i); } }; }
   layHand(now, wait = 0) {
     const L = this.hand(), n = L.length; if (!n) return; const cw = this.cw, ch = this.ch, up = this.awake(), gaps = L.map((c, i) => i && c.t === L[i - 1].t ? .4 : 1), sum = gaps.slice(1).reduce((a, b) => a + b, 0), room = Math.min(this.W - cw - 18, 780), u = sum ? Math.min(cw * .84, room / sum) : 0; let x = this.W / 2 - u * sum / 2;
     const si = L.findIndex(c => c.i === this.sel), grp = new Set(this.group().map(c => c.i));
@@ -280,7 +280,7 @@ export class Table {
       if (w.k === 'react') { const B = []; if (inn && w.act === 'maiia' && w.target === me && w.how === 'go' && this.has('satul')) { hot.add('satul'); B.push({ t: 'Sunt sătul!', c: 'sky', f: () => this.quick('satul', { a: 'refuse' }) }); } if (inn && w.last !== me && this.has('banu')) { hot.add('banu'); B.push({ t: 'Ba nu!', c: 'red', f: () => this.quick('banu', { a: 'nope' }) }); } this.buttons(B); return done(); }
       if (w.k === 'bum') { if (w.who === me) { if (this.has('capac')) { hot.add('capac'); this.speak('Borcan stricat! Pune capacul!'); this.buttons([{ t: 'Pune capacul', c: 'gold', f: () => { sfx.tap(); if (this.post({ a: 'lid' })) this.buttons(); } }]); } else { this.speak('Borcan stricat și n-ai capac…'); this.buttons(); } } else this.buttons(); return done(); }
       if (w.k === 'hide') { if (w.who === me) this.startHide(); else { this.speak(`${name(w.who)} ascunde borcanul la loc pe raft.`); this.buttons(); } return done(); }
-      if (w.k === 'gifts') { if (w.from.includes(me)) { const c = this.cards.get(this.sel); this.mode = 'gift'; this.speak(c ? GIVE(c.t) : w.to ? `E ziua la ${name(w.to)}. Alege o carte din mână și dă-i-o cadou.` : ''); this.buttons(c ? [{ t: 'Dă cartea', c: 'main', f: () => this.give(c) }] : []); } else { if (this.mode === 'gift') this.mode = null; this.speak(w.to === me ? `Așteptăm cadourile de la ${w.from.map(name).join(', ')}.` : 'Așteptăm cadourile.'); this.buttons(); } return done(); }
+      if (w.k === 'gifts') { if (w.from.includes(me)) { const c = this.cards.get(this.sel); this.mode = 'gift'; this.speak(c ? GIVE(c.t) : w.to ? `${name(w.to)} își face ziua. Alege o carte din mână pentru cadou.` : ''); this.buttons(c ? [{ t: 'Dă cartea', c: 'main', f: () => this.give(c) }] : []); } else { if (this.mode === 'gift') this.mode = null; this.speak(w.to === me ? `Așteptăm cadourile de la ${w.from.map(name).join(', ')}.` : 'Așteptăm cadourile.'); this.buttons(); } return done(); }
       if (w.k === 'pick') { if (w.who === me) { this.startPick(); this.speak(`Alege o carte de la ${name(w.target)}.`); } else this.speak(w.target === me ? `${name(w.who)} alege o carte din mâna ta.` : `${name(w.who)} alege o carte de la ${name(w.target)}.`); this.buttons(); return done(); }
       if (w.k === 'peek') { if (w.who === me) this.startPeek(); else { this.speak(`${name(w.who)} se uită cu lanterna.`); this.buttons(); } return done(); }
     }
@@ -364,7 +364,7 @@ export class Table {
   /* ---- final ---- */
   finale() {
     if (this.root.querySelector('.final')) return this.finalBtns(); const v = this.view, g = v.g, s = this.who(g.winner), me = g.winner === this.me; this.speak('');
-    const f = h(`<div class="final"><div class="crown">${icon('crown')}</div><div class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></div><h2>${me ? 'Ai câștigat!' : esc(s.name) + ' a câștigat!'}</h2><p>${me ? 'Toți ceilalți au sărit în aer.' : 'E singurul om rămas întreg la masă.'.replace('singurul om', s.bot ? 'singurul bot' : 'singurul')}</p><div class="btns"></div></div>`); this.root.append(f); this.finalBtns(); if (me) { sfx.win(); this.fx.confetti(); } else if (g.seats.includes(this.me)) sfx.gift();
+    const f = h(`<div class="final"><div class="crown">${icon('crown')}</div><div class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></div><h2>${me ? 'Ai câștigat!' : esc(s.name) + ' a câștigat!'}</h2><p>${me ? 'Toți ceilalți au sărit în aer.' : 'Restul ați sărit în aer.'}</p><div class="btns"></div></div>`); this.root.append(f); this.finalBtns(); if (me) { sfx.win(); this.fx.confetti(); } else if (g.seats.includes(this.me)) sfx.gift();
   }
   finalBtns() { const box = this.root.querySelector('.final .btns'), v = this.view, cap = v.cap === this.me, key = cap + v.cap; if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = ''; const add = (t, c, f) => { const b = h(`<button class="btn ${c}">${t}</button>`); b.onclick = f; box.append(b); }; if (cap) { add('Încă o partidă', 'main', () => { sfx.tap(); this.act({ a: 'start' }); }); add(this.solo ? 'Acasă' : 'Înapoi la masă', 'soft', () => this.solo ? this.leave() : this.act({ a: 'lobby' })); } else box.append(h(`<span class="wait">${esc(this.who(v.cap).name)} poate porni încă o partidă.</span>`)); }
 }

@@ -44,7 +44,7 @@ async function popJar(i) {
 }
 
 /* ---- ecranele ---- */
-const LEAD = { home: 'Luați pe rând borcane de pe raft, din stânga sau din dreapta. Unul e stricat și sare în aer.', typed: 'Scrie codul de pe borcanele celui care te-a chemat.', join: 'Ești chemat la o masă. Spune cum te cheamă și intră.' };
+const LEAD = { home: 'Luați pe rând borcane de pe raft, din stânga sau din dreapta. Unul e stricat și sare în aer.', typed: 'Scrie codul de pe borcanele celui care te-a chemat.', join: 'Te-a chemat cineva la masă. Spune cum te cheamă și intră.' };
 function screen(m) {
   mode = m; document.body.dataset.m = m; const t = m === 'table'; $('#home').hidden = t; $('#table').hidden = !t; $('#start').hidden = !(m === 'home' || m === 'join'); $('#typed').hidden = m !== 'typed'; $('#lobby').hidden = m !== 'lobby'; $('#out').hidden = m === 'home' || m === 'typed' || m === 'join';
   $('#bots').hidden = m === 'join'; $('#code').textContent = m === 'join' ? 'Înapoi' : 'Am un cod'; $('#go').textContent = m === 'join' ? 'Intră la masă' : 'Joacă cu prietenii'; if (LEAD[m]) $('#lead').textContent = LEAD[m]; if (m === 'home') letters(LET);
@@ -68,7 +68,7 @@ async function enter(c, made) {
   if (room || joining) return; joining = true; code = c; solo = false; const who = await identity(c); made = made || !!who.old?.made; joining = false; for (const k of Object.keys(localStorage)) if (k.startsWith('capac:masa:') && !k.endsWith(c)) { try { if (Date.now() - JSON.parse(localStorage[k]).at > 864e5) localStorage.removeItem(k); } catch { } }
   if (location.hash !== '#' + c) history.pushState({ in: 1 }, '', '#' + c); else history.replaceState({ in: 1 }, '', '#' + c);
   screen('lobby'); letters(c); $('.seats').innerHTML = ''; $('#begin').hidden = true; $('#hint').textContent = made ? 'Pregătesc masa…' : 'Caut masa…'; $('#lead').textContent = 'Codul mesei e pe borcane.';
-  room = new Room({ code: c, made, me: { ...me, name: me.name.trim(), id: who.id }, brokers: PROBE ? PROBE.split(',') : undefined, save: o => store.set('masa:' + c, { ...o, made }), load: () => who.old, onView, onEmo, onErr, onLink }); const r = room; onLink(0); room.open().catch(e => { console.error(e); if (room === r) { onErr('Nu pot deschide masa. Mai încearcă.'); leave(); } });
+  room = new Room({ code: c, made, me: { ...me, name: me.name.trim(), id: who.id }, brokers: PROBE ? PROBE.split(',') : undefined, save: o => store.set('masa:' + c, { ...o, made }), load: () => who.old, onView, onEmo, onErr, onLink, onGone: t => { leave(); toast(t); } }); const r = room; onLink(0); room.open().catch(e => { console.error(e); if (room === r) { onErr('Nu pot deschide masa. Mai încearcă.'); leave(); } });
 }
 function alone() { if (room) return; solo = true; code = null; if (location.hash !== '#singur') history.pushState({ in: 1 }, '', '#singur'); room = new Room({ code: null, made: true, bots: 3, me: { ...me, name: me.name.trim() || 'Tu', id: 'eu' }, onView, onEmo, onErr }); room.open(); room.act({ a: 'start' }); }
 function leave(back = true) { if (!room) return; const r = room; room = null; r.close(); table?.destroy(); table = null; lastTurn = null; wake?.release?.().catch(() => { }); wake = null; document.title = 'Capac'; $('#net').hidden = true; screen('home'); if (back) history.replaceState(null, '', location.pathname + location.search); }
@@ -106,7 +106,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function rules() {
   const d = $('#rules'), card = t => `<li><span class="mini" style="background:${colors(t)[0]}"><svg viewBox="16 70 168 200"><use href="#c-${t}" width="200" height="280"/></svg></span><div><b>${NAME[t]}</b><p>${WHAT[t]}</p></div></li>`;
   d.innerHTML = `<div class="sheet"><button class="ib x" aria-label="Închide">${icon('close')}</button><h2>Cum se joacă</h2>
-  <p>Pe raft sunt borcane închise. În cele mai multe găsești o carte, dar câteva sunt stricate: cu unul mai puține decât voi, ca la final să rămână un singur om la masă.</p>
+  <p>Pe raft sunt borcane închise. În cele mai multe găsești o carte, dar câteva sunt stricate. Sunt cu unul mai puține decât jucătorii, ca la final să rămână un singur om la masă.</p>
   <p>La rândul tău joci câte cărți vrei, sau niciuna, apoi iei un borcan de la un capăt al raftului: stânga sau dreapta, cum vrei. Ce găsești în el e al tău.</p>
   <p>Dacă dai de un borcan stricat, sari în aer. Scapi doar cu un capac: îl închizi repede și îl ascunzi la loc pe raft, fără să știe ceilalți unde. Fiecare începe cu un capac.</p>
   <ul>${['capac', 'satul', 'maiia', 'lanterna', 'cutremur', 'ziua', 'banu'].map(card).join('')}</ul>

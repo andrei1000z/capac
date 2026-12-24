@@ -91,6 +91,7 @@ header i { flex: 1 }
 .who.out .lid { filter: grayscale(1); opacity: .35; transform: scale(.82) }
 .who.out .nm { text-decoration: line-through; opacity: .6 }
 .who.off .lid { opacity: .5 }
+.who.off .nm::after { content: 'fără net'; display: block; font-size: 12px; opacity: .75; text-align: center }
 .who.can .lid { animation: cheama .8s infinite alternate cubic-bezier(.4, 0, .6, 1) }
 .who.can .nm, .who.over .nm { background: var(--rosie); color: #fff }
 .who.over .lid { transform: scale(1.3) }
@@ -161,7 +162,7 @@ header i { flex: 1 }
 @keyframes fulger { from { opacity: .9 } to { opacity: 0 } }
 .flying { z-index: 600 }
 .flying .lid { width: var(--ls); height: var(--ls); margin: calc(var(--ls) / -2); font-size: calc(var(--ls) * .34) }
-.final { position: absolute; inset: 0; z-index: 620; background: color-mix(in srgb, var(--masa) 93%, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; text-align: center; animation: apare .35s }
+.final { position: absolute; inset: 0; z-index: 620; background: var(--masa); background: color-mix(in srgb, var(--masa) 93%, transparent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; text-align: center; animation: apare .35s }
 .final .crown { color: var(--alama); animation: cade .7s .15s cubic-bezier(.3, 1.4, .5, 1) both }
 .final .crown .ic { width: 78px; height: 78px; margin-bottom: -20px; position: relative; z-index: 1 }
 .final .lid { width: 132px; height: 132px; font-size: 46px; animation: sare .5s cubic-bezier(.3, 1.6, .5, 1) }

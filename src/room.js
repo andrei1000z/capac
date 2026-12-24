@@ -66,7 +66,7 @@ export class Room {
       }
       case 'lobby': if (!cap || this.playing()) return 'Doar cine a făcut masa.'; S.G = null; this.commit(); return;
       case 'bot': if (!cap || this.playing()) return 'Doar cine a făcut masa.'; this.addBot(); return;
-      case 'kick': if (!cap || this.playing() || m.id === id) return 'Nu acum.'; S.seats = S.seats.filter(s => s.id !== m.id); this.commit(); return;
+      case 'kick': if (!cap || this.playing() || m.id === id) return 'Nu acum.'; { const s = S.seats.find(s => s.id === m.id); if (!s) return; if (!s.bot && s.on) { (S.bye ||= []).push(s.id); this.ch?.send({ t: 'x', to: s.id, err: 'Ai fost scos de la masă.', go: 1 }); } S.seats = S.seats.filter(q => q !== s); this.commit(); return; }
       case 'me': { const s = S.seats.find(s => s.id === id); if (s) { s.name = clean(m.name) || s.name; s.lid = (m.lid | 0) % 8; this.commit(); } return; }
     }
     if (!S.G) return 'Jocul n-a început.';
@@ -156,7 +156,7 @@ export class Room {
   async recv(m) {
     const now = Date.now(); if (this.closed) return; const known = this.peers.get(m.f) || {}; if (m.t !== 'bye') this.peers.set(m.f, { ...known, at: now });
     if (m.t === 'e') return this.onEmo?.(m.f, m.k);
-    if (m.t === 'x') { if (m.to === this.me.id) this.onErr?.(m.err); return; }
+    if (m.t === 'x') { if (m.to === this.me.id) m.go ? this.onGone?.(m.err) : this.onErr?.(m.err); return; }
     if (m.t === 'bye' && this.role === 'guest') { if (m.f === this.host) { this.hostLeft = true; this.lastHost = Math.min(this.lastHost, now - NET.lost * .95); } return; }
     if (m.t === 's' || m.t === 'b') {
       if (this.role === 'host') { if (m.ep > this.ep || (m.ep === this.ep && m.f < this.me.id)) this.step(m.ep); else { if (!this.hush) this.cast(); return; } }
@@ -170,6 +170,7 @@ export class Room {
     if (this.role !== 'host') return;
     const S = this.S, s = S.seats.find(s => s.id === m.f);
     if (m.t === 'hi') {
+      if (S.bye?.includes(m.f)) return this.ch.send({ t: 'x', to: m.f, err: 'Ai fost scos de la masă.', go: 1 });
       if (!s) { if (S.seats.length >= E.MAX_PLAYERS) { const b = !this.playing() && S.seats.findIndex(s => s.bot); if (b === false || b < 0) return this.ch.send({ t: 'x', to: m.f, err: 'Masa e plină.' }); S.seats.splice(b, 1); } S.seats.push(this.seat({ id: m.f, name: m.name, lid: this.freeLid(m.lid) }, { made: m.made })); return this.hush || this.commit(); }
       if (!s.on || s.left || (clean(m.name) && s.name !== clean(m.name))) { s.on = true; s.left = false; s.name = clean(m.name) || s.name; return this.hush || this.commit(); }
       if ((m.ep !== this.ep || m.v < this.v) && !this.hush && now - (this.lastCast || 0) > NET.tick) this.cast(); return;
