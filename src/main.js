@@ -1,6 +1,6 @@
 /* Pornire: acasă, masa de așteptare, partida. */
 import { sprite, lidSvg, icon, colors } from './art.js';
-import { Table, h, esc } from './table.js';
+import { Table, h, esc, initial } from './table.js';
 import { Room, LETTERS, SHOW, newCode } from './room.js';
 import { TIME } from './engine.js';
 import { rid } from './net.js';
@@ -20,7 +20,7 @@ app.innerHTML = `
 <header><button class="ib" id="out" hidden aria-label="Ieși de la masă">${icon('back')}</button><span id="net" hidden>N-am legătură, reîncerc…</span><i></i><button class="ib" id="snd" aria-label="Sunet">${icon(sfx.on ? 'sound' : 'mute')}</button><button class="ib" id="how" aria-label="Cum se joacă">${icon('help')}</button></header>
 <main id="home"><h1 class="rack" aria-label="Capac"></h1><p id="lead"></p>
   <form id="start" autocomplete="off"><label class="me"><button type="button" class="lid" id="mylid" aria-label="Schimbă-ți capacul"></button><input id="name" maxlength="14" placeholder="Cum te cheamă?" aria-label="Numele tău" enterkeyhint="go"></label>
-    <button class="btn main" id="go">Joacă cu prietenii</button><button type="button" class="btn soft" id="bots">Joacă singur, cu boți</button><button type="button" class="lnk" id="code">Am un cod</button></form>
+    <button class="btn main" id="go">Joacă cu prietenii</button><button type="button" class="btn soft" id="bots">Joacă singur, cu boți</button><div class="lnks"><button type="button" class="lnk" id="code">Am un cod</button><button type="button" class="lnk" id="how2">Cum se joacă</button></div></form>
   <form id="typed" autocomplete="off" hidden><input id="cin" maxlength="5" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Codul mesei"><button class="btn main" id="cgo" disabled>Intră la masă</button><button type="button" class="lnk" id="cback">Înapoi</button></form>
   <section id="lobby" hidden><div class="row"><button class="btn main" id="share">Trimite linkul</button><button class="btn soft sq" id="qr" aria-label="Arată codul QR">${icon('qr')}</button></div><div class="seats"></div><button class="btn main" id="begin">Începe</button><p id="hint"></p></section></main>
 <main id="table" hidden></main><canvas id="hfx"></canvas><div id="toast" role="status"></div>
@@ -49,7 +49,7 @@ function screen(m) {
   mode = m; document.body.dataset.m = m; const t = m === 'table'; $('#home').hidden = t; $('#table').hidden = !t; $('#start').hidden = !(m === 'home' || m === 'join'); $('#typed').hidden = m !== 'typed'; $('#lobby').hidden = m !== 'lobby'; $('#out').hidden = m === 'home' || m === 'typed' || m === 'join';
   $('#bots').hidden = m === 'join'; $('#code').textContent = m === 'join' ? 'Înapoi' : 'Am un cod'; $('#go').textContent = m === 'join' ? 'Intră la masă' : 'Joacă cu prietenii'; if (LEAD[m]) $('#lead').textContent = LEAD[m]; if (m === 'home') letters(LET);
 }
-const drawLid = () => { $('#mylid').innerHTML = lidSvg(me.lid) + `<b>${esc([...me.name][0]?.toUpperCase() || '?')}</b>`; };
+const drawLid = () => { $('#mylid').innerHTML = lidSvg(me.lid) + `<b>${esc(initial(me.name.trim()))}</b>`; };
 const nameIn = $('#name'); nameIn.value = me.name; drawLid();
 nameIn.oninput = () => { me.name = nameIn.value.replace(/[<>]/g, '').trimStart(); drawLid(); keep(); }; $('#mylid').onclick = e => { e.preventDefault(); me.lid = (me.lid + 1) % 8; drawLid(); keep(); sfx.glass(1 + me.lid * .05); $('#mylid').animate([{ transform: 'rotate(-120deg)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,1.4,.4,1)' }); };
 const named = () => { if (me.name.trim()) return true; nameIn.focus(); $('.me').animate([-7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 300 }); return false; };
@@ -57,7 +57,7 @@ $('#start').onsubmit = e => { e.preventDefault(); if (!named()) return; nameIn.b
 $('#bots').onclick = () => alone(); $('#code').onclick = () => { if (mode === 'join') { history.replaceState(null, '', location.pathname + location.search); code = null; return screen('home'); } screen('typed'); cin.value = ''; typed(); cin.focus(); };
 const cin = $('#cin'), typed = () => { const v = [...cin.value.toUpperCase()].filter(c => LETTERS.includes(c)).join('').slice(0, 5); if (cin.value !== v) cin.value = v; letters(v, v.length < 5 ? v.length : -1); $('#cgo').disabled = v.length < 5; if (v.length) sfx.tick(v.length); }; cin.oninput = typed; $('.rack').addEventListener('pointerup', () => { if (mode === 'typed') cin.focus(); });
 $('#typed').onsubmit = e => { e.preventDefault(); if (cin.value.length < 5) return; code = cin.value; cin.blur(); if (me.name.trim()) enter(code); else { screen('join'); nameIn.focus(); } }; $('#cback').onclick = () => screen('home');
-$('#snd').onclick = () => { $('#snd').innerHTML = icon(sfx.toggle() ? 'sound' : 'mute'); }; $('#how').onclick = () => rules();
+$('#snd').onclick = () => { $('#snd').innerHTML = icon(sfx.toggle() ? 'sound' : 'mute'); }; $('#how').onclick = $('#how2').onclick = () => rules();
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 
 /* ---- cine sunt la masa asta: același și după refresh, altul dacă deschid două file ---- */
@@ -90,7 +90,7 @@ function onView(v) {
 function lobby(v) {
   const cap = v.cap === v.me, box = $('.seats'), n = v.seats.length, have = new Map([...box.children].map(e => [e.dataset.k, e])), keepK = new Set(); let at = 0;
   const put = (k, html, sig, f) => { keepK.add(k); let e = have.get(k); if (!e || e.dataset.s !== sig) { const q = h(html), nou = !e; q.dataset.k = k; q.dataset.s = sig; if (e) e.replaceWith(q); else box.append(q); if (nou && !calm()) q.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 330, easing: 'cubic-bezier(.3,1.5,.5,1)' }); e = q; } e.onclick = f; if (box.children[at] !== e) box.insertBefore(e, box.children[at] || null); at++; };
-  for (const s of v.seats) { const rm = cap && s.id !== v.me; put(s.id, `<button class="seat ${s.on ? '' : 'off'}" ${rm ? '' : 'tabindex="-1"'}><span class="lid">${lidSvg(s.lid)}<b>${esc([...s.name][0])}</b>${rm ? `<i>${icon('close')}</i>` : ''}</span><span class="nm">${esc(s.name)}</span>${s.wins ? `<span class="wn">${icon('crown')}${s.wins}</span>` : ''}</button>`, [s.name, s.lid, s.on, s.wins, rm].join('|'), e => { if (rm && e.target.closest('i')) { sfx.tap(); room.act({ a: 'kick', id: s.id }); } }); }
+  for (const s of v.seats) { const rm = cap && s.id !== v.me; put(s.id, `<button class="seat ${s.on ? '' : 'off'}" ${rm ? '' : 'tabindex="-1"'}><span class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b>${rm ? `<i>${icon('close')}</i>` : ''}</span><span class="nm">${esc(s.name)}</span>${s.wins ? `<span class="wn">${icon('crown')}${s.wins}</span>` : ''}</button>`, [s.name, s.lid, s.on, s.wins, rm].join('|'), e => { if (rm && e.target.closest('i')) { sfx.tap(); room.act({ a: 'kick', id: s.id }); } }); }
   if (cap && n < 8) put('+', `<button class="seat add"><span class="lid">${icon('plus')}</span><span class="nm">Pune un bot</span></button>`, '+', () => { sfx.pop(); room.act({ a: 'bot' }); });
   for (const [k, e] of have) if (!keepK.has(k)) e.remove();
   $('#begin').hidden = !cap; $('#begin').disabled = n < 2; $('#share').className = 'btn ' + (cap && n > 1 ? 'soft' : 'main'); $('#hint').textContent = cap ? (n < 2 ? 'Mai trebuie măcar un jucător.' : `${num(n, 'Un jucător', 'jucători')} la masă.`) : `${v.seats.find(s => s.id === v.cap)?.name || 'Cineva'} pornește partida când sunteți toți.`;

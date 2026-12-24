@@ -4,7 +4,7 @@ import * as E from './engine.js';
 import * as Bot from './bot.js';
 import { channel, rid } from './net.js';
 
-export const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ';
+export const LETTERS = 'BCDFGHJKLMNPRSTVXZ'; /* fără vocale, ca să nu iasă vreun cuvânt aiurea */
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(x => LETTERS[x % LETTERS.length]).join('');
 export const BOT_NAMES = ['Tanti Geta', 'Nea Costică', 'Tanti Lenuța', 'Moș Ion', 'Vecina Mimi', 'Nea Vasile', 'Domnul Popa', 'Tanti Coca'];
 /* Cât durează pe ecran fiecare întâmplare, ca să nu se calce animațiile una pe alta. */
@@ -45,6 +45,8 @@ export class Room {
   }
   step(ep) { /* altcineva ține cărțile */ this.role = 'guest'; this.S = null; this.hush = 0; this.ep = ep; this.v = 0; this.acks = {}; this.lastHost = Date.now(); this.pending = []; this.hello(); }
   captain() { const on = this.S.seats.filter(s => !s.bot && s.on && !s.left); return (on.find(s => s.made) || on[0] || this.S.seats[0]).id; }
+  /* Singur cu boții nu mă grăbește nimeni, în afară de „Ba nu!” și de borcanul stricat. */
+  relaxed(G) { const w = G.wait, me = this.me.id; return !this.ch && !this.code && (!w ? G.turn === me : ['peek', 'pick', 'hide'].includes(w.k) ? w.who === me : w.k === 'gifts' && w.from.includes(me)); }
   playing() { return this.S.G && this.S.G.phase === 'play'; }
 
   addBot() {
@@ -76,14 +78,14 @@ export class Room {
     if (G) {
       const last = this.shown || 0; let add = 0; for (const e of G.ev) if (e.s > last) add += SHOW[e.e] || 0; this.shown = G.seq;
       this.animEnd = Math.max(now, this.animEnd) + add;
-      const c = E.clock(G); if (!this.clk || this.clk.id !== c.id) { this.clk = { id: c.id, ms: c.ms, end: this.animEnd + c.ms }; this.think = {}; }
+      const c = E.clock(G); if (!this.clk || this.clk.id !== c.id) { const free = this.relaxed(G); this.clk = { id: c.id, ms: free ? 0 : c.ms, end: free ? Infinity : this.animEnd + c.ms }; this.think = {}; }
       if (G.phase === 'over' && G.winner && !G.scored) { G.scored = true; const s = this.S.seats.find(s => s.id === G.winner); if (s) s.wins++; }
     } else this.clk = null;
     this.save?.({ id: this.me.id, ep: this.ep, v: this.v, S: this.S, at: now }); this.show(); this.cast();
   }
   pub() {
     const { seats, G } = this.S;
-    return { seats: seats.map(({ id, name, lid, bot, on, left, wins }) => ({ id, name, lid, bot: bot || undefined, on: on && !left, wins })), cap: this.captain(), g: G ? E.publicView(G) : null, left: this.clk ? Math.max(0, this.clk.end - Date.now()) : 0, ms: this.clk?.ms || 0 };
+    return { seats: seats.map(({ id, name, lid, bot, on, left, wins }) => ({ id, name, lid, bot: bot || undefined, on: on && !left, wins })), cap: this.captain(), g: G ? E.publicView(G) : null, left: this.clk?.ms ? Math.max(0, this.clk.end - Date.now()) : 0, ms: this.clk?.ms || 0 };
   }
   show() { this.put(this.pub(), this.S.G ? E.privateView(this.S.G, this.me.id) : null); }
   put(pub, prv) { this.view = { ...pub, me: this.me.id, code: this.code, mine: prv, at: Date.now(), v: this.v, ep: this.ep }; this.onView(this.view); }

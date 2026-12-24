@@ -8,6 +8,8 @@ import { sfx } from './sound.js';
 export const h = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
 const clamp = (a, v, b) => Math.max(a, Math.min(b, v)), use = (id, vb = '0 0 60 84', c = '') => `<svg class="${c}" viewBox="${vb}" aria-hidden="true"><use href="#${id}"${id.startsWith('c-') ? ' width="200" height="280"' : ''}/></svg>`;
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* „Tanti Geta” → G, „Andrei” → A */
+export const initial = n => ([...String(n).replace(/^(Tanti|Nea|Moș|Vecina|Domnul) (?=.)/, '')][0] || '?').toUpperCase();
 const ORDER = ['capac', 'banu', 'satul', 'maiia', 'lanterna', 'cutremur', 'ziua', ...VEG];
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -20,13 +22,14 @@ export class Table {
   constructor(root, o) {
     Object.assign(this, o); this.root = root; this.view = null; this.next = null; this.seq = 0; this.gnum = 0; this.cards = new Map(); this.jars = []; this.pile = []; this.sel = null; this.optIdx = 0; this.away = new Set(); this.m = { count: {}, shelf: 0, out: [], turn: null };
     root.innerHTML = `<div class="whos"></div><div class="plank"></div><p class="left"></p><div class="layer"></div><div class="stagebox"></div>
-      <div class="say"><i class="fuse"></i><p aria-live="polite"></p><div class="btns"></div></div><div class="emos" hidden>${EMO.map(e => `<button>${e}</button>`).join('')}</div><button class="emo" aria-label="Trimite o reacție">${icon('smile')}</button><canvas class="fx"></canvas>`;
+      <div class="say"><i class="fuse"></i><p aria-live="polite"></p><div class="btns"></div></div><div class="keys"><button data-s="L">Ia un borcan din stânga</button><button data-s="R">Ia un borcan din dreapta</button></div><div class="emos" hidden>${EMO.map(e => `<button>${e}</button>`).join('')}</div><button class="emo" aria-label="Trimite o reacție">${icon('smile')}</button><canvas class="fx"></canvas>`;
     const $ = q => root.querySelector(q); this.$ = $; this.whos = $('.whos'); this.layer = $('.layer'); this.box = $('.stagebox'); this.txt = $('.say p'); this.btns = $('.btns'); this.fuseEl = $('.fuse'); this.fx = new Fx($('.fx'));
+    this.keys = [...root.querySelectorAll('.keys button')]; for (const b of this.keys) b.onclick = () => this.onSide(b.dataset.s);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(root); this.pointer();
     $('.emo').onclick = () => { $('.emos').hidden = !$('.emos').hidden; sfx.tap(); }; $('.emos').onclick = e => { if (e.target.tagName !== 'BUTTON') return; $('.emos').hidden = true; if (Date.now() - (this.lastEmo || 0) < 900) return; this.lastEmo = Date.now(); this.emo(e.target.textContent); };
     this.size();
   }
-  destroy() { this.dead = true; this.ro.disconnect(); clearInterval(this.tk); this.root.innerHTML = ''; }
+  destroy() { this.dead = true; this.ro.disconnect(); clearInterval(this.tk); clearInterval(this.nudge); clearTimeout(this.lateT); this.root.innerHTML = ''; }
 
   /* ---- măsuri ---- */
   size() {
@@ -48,7 +51,7 @@ export class Table {
       if (g.num !== this.gnum) { this.gnum = g.num; this.seq = 0; this.clear(); }
       const ev = g.ev.filter(e => e.s > this.seq), last = g.ev.length ? g.ev[g.ev.length - 1].s : 0, fresh = !this.seq, deal = ev.some(e => e.e === 'deal') && ev.length < 5;
       if (!prev || fresh || prev.seats.length !== v.seats.length) this.seats();
-      if ((fresh && !deal) || (ev.length && !fresh && ev[0].s > this.seq + 1) || ev.length > 12 || document.hidden) { this.seq = last; this.sync(true); continue; }
+      if ((fresh && !deal) || (ev.length && !fresh && ev[0].s > this.seq + 1) || ev.length > 10 || document.hidden) { this.seq = last; this.sync(true); continue; }
       for (const e of ev) { if (this.dead) return; this.seq = e.s; try { await this.show(e); } catch (x) { console.error(x); } }
       if (!this.dead) this.sync();
     }
@@ -67,7 +70,7 @@ export class Table {
     const sideN = this.ring ? (n > 6 ? 2 : 1) : 0, topN = n - 2 * sideN, stepY = Math.min(78, Math.max(66, (this.stageH - 10) / 2));
     this.whos.innerHTML = ''; opp.forEach((p, i) => {
       const s = this.who(p), k = i - sideN, up = k < 0 ? -k : k >= topN ? k - topN + 1 : 0, x = up ? (k < 0 ? 42 : this.W - 42) : x0 + W * (k + .5) / topN, bend = topN > 2 && !up && !this.ring ? Math.abs((k + .5) / topN - .5) ** 2 * (this.wide ? 60 : 34) : 0, y = this.topY + this.lidS / 2 + bend + up * stepY;
-      const el = h(`<button class="who" data-p="${p}" style="left:${x}px;top:${y}px"><span class="lid">${lidSvg(s.lid)}<b>${esc([...s.name][0] || '?')}</b></span><span class="ct"></span><span class="nm">${esc(s.name)}</span></button>`);
+      const el = h(`<button class="who" data-p="${p}" style="left:${x}px;top:${y}px"><span class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></span><span class="ct"></span><span class="nm">${esc(s.name)}</span></button>`);
       el.onclick = () => this.tapWho(p); this.whos.append(el); this.spots[p] = { x, y, el };
     });
     this.spots[this.me] = { x: this.W / 2, y: this.H - 30, el: null }; this.marks();
@@ -117,7 +120,9 @@ export class Table {
 
   /* ---- mâna mea ---- */
   hand() { return [...this.cards.values()].filter(c => !this.away.has(c.i)).sort((a, b) => ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || a.i - b.i); }
-  addCard(c, at) { let k = this.cards.get(c.i); if (k) return k; const el = cardEl(c.t), body = new Body(el, at || { x: this.W / 2, y: this.H + this.ch, s: 1 }); this.layer.append(el); k = { ...c, el, body }; this.cards.set(c.i, k); return k; }
+  addCard(c, at) { let k = this.cards.get(c.i); if (k) return k; const el = cardEl(c.t), body = new Body(el, at || { x: this.W / 2, y: this.H + this.ch, s: 1 }); this.layer.append(el); k = { ...c, el, body }; this.cards.set(c.i, k); this.focusable(k); return k; }
+  /* cartea se poate alege și din tastatură sau cu cititorul de ecran */
+  focusable(c) { const e = c.el; e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${NAME[c.t]}. ${WHAT[c.t]}`); e.onclick = ev => { if (ev.detail === 0 && this.cards.has(c.i)) this.select(this.sel === c.i ? null : c.i); }; e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.select(this.sel === c.i ? null : c.i); } }; }
   layHand(now, wait = 0) {
     const L = this.hand(), n = L.length; if (!n) return; const cw = this.cw, ch = this.ch, up = this.awake(), gaps = L.map((c, i) => i && c.t === L[i - 1].t ? .4 : 1), sum = gaps.slice(1).reduce((a, b) => a + b, 0), room = Math.min(this.W - cw - 18, 780), u = sum ? Math.min(cw * .84, room / sum) : 0; let x = this.W / 2 - u * sum / 2;
     const si = L.findIndex(c => c.i === this.sel), grp = new Set(this.group().map(c => c.i));
@@ -142,12 +147,12 @@ export class Table {
 
   /* ---- cărțile jucate ---- */
   layPile(now) { const n = this.pile.length; this.pile.forEach((c, i) => { const top = c.run === this.runNo, at = { x: this.cx + c.dx * this.cw * (top ? 1 : .55), y: this.cy + c.dy + (top ? 0 : 3), r: c.r, s: this.ss * (top ? 1 : .94), f: 0, o: 1 }; c.el.style.zIndex = 100 + i; now ? c.body.put(at) : c.body.to(at, { k: 260 }); }); while (this.pile.length > 9) this.pile.shift().body.drop(); void n; }
-  toPile(cards, same) { if (!same) this.runNo = (this.runNo || 0) + 1; const n = cards.length; cards.forEach((c, i) => { c.el.classList.add('played'); c.run = this.runNo; c.dx = same ? rand(-.34, .34) : (i - (n - 1) / 2) * (n > 3 ? .5 : .62); c.dy = same ? rand(-10, 10) : Math.abs(i - (n - 1) / 2) * 5; c.r = same ? rand(-15, 15) : (i - (n - 1) / 2) * 6 + rand(-3, 3); this.pile.push(c); }); this.dim(false); this.layPile(); }
+  toPile(cards, same) { if (!same) this.runNo = (this.runNo || 0) + 1; const n = cards.length; cards.forEach((c, i) => { c.el.classList.add('played'); c.el.removeAttribute('tabindex'); c.el.removeAttribute('role'); c.run = this.runNo; c.dx = same ? rand(-.34, .34) : (i - (n - 1) / 2) * (n > 3 ? .5 : .62); c.dy = same ? rand(-10, 10) : Math.abs(i - (n - 1) / 2) * 5; c.r = same ? rand(-15, 15) : (i - (n - 1) / 2) * 6 + rand(-3, 3); this.pile.push(c); }); this.dim(false); this.layPile(); }
 
   /* ---- ce se întâmplă, pe rând ---- */
   tell(e, map = TELL) { const f = map[map === PLAY ? e.act : e.e]; if (!f) return; const other = e.to ?? e.from, t = f({ e, n: this.who(e.p).name, me: e.p === this.me, t: other ? this.who(other).name : '', to: other === this.me, card: this.priv(e.s) }); if (t) this.speak(t); }
   async show(e) {
-    const mine = e.p === this.me, at = this.spots[e.p] || { x: this.cx, y: 0 }, m = this.m; if (e.e !== 'turn' && e.e !== 'go') this.fuse(0);
+    const mine = e.p === this.me, at = this.spots[e.p] || { x: this.cx, y: 0 }, m = this.m; if (e.e !== 'turn' && e.e !== 'go') { this.fuse(0); this.buttons(); }
     switch (e.e) {
       case 'deal': return this.deal();
       case 'turn': m.turn = e.p; this.marks(); this.sel = this.cards.has(this.sel) ? this.sel : null; this.dim(false); if (mine) sfx.turn(); this.tell(e); this.layHand(); return;
@@ -178,7 +183,7 @@ export class Table {
       case 'asked': this.tell(e); this.bubble(e.from, e.ok ? 'Poftim…' : 'N-am!'); if (!e.ok) sfx.sad(); await sleep(520); return;
       case 'fetch': {
         this.tell(e); let k = this.pile.map(c => c.t).lastIndexOf(e.t), c = k >= 0 ? this.pile.splice(k, 1)[0] : null; if (!c) { const el = cardEl(e.t); this.layer.append(el); c = { t: e.t, el, body: new Body(el, { x: this.cx, y: this.cy, s: .6 }) }; } c.el.style.zIndex = 320; c.el.classList.remove('void', 'played'); await c.body.to({ x: this.cx, y: this.cy - 12, s: this.ss * 1.12, r: 0 }); await sleep(200);
-        if (mine) { const id = this.priv(e.s); this.cards.set(id.i, { ...id, el: c.el, body: c.body }); this.layHand(); } else { await c.body.to({ x: at.x, y: at.y, s: .2, f: 180, o: 0 }); c.body.drop(); m.count[e.p]++; this.marks(); this.bump(e.p); } return;
+        if (mine) { const id = this.priv(e.s); const k = { ...id, el: c.el, body: c.body }; this.cards.set(id.i, k); this.focusable(k); this.layHand(); } else { await c.body.to({ x: at.x, y: at.y, s: .2, f: 180, o: 0 }); c.body.drop(); m.count[e.p]++; this.marks(); this.bump(e.p); } return;
       }
       case 'label': { this.tell(e); this.closePeek(); this.stickers(); sfx.tap(); const n = this.jars.length, j = this.jars[e.side === 'L' ? e.at : n - 1 - e.at]; j?.body.push({ y: -420, r: 90 }); await sleep(360); return; }
       case 'win': return;
@@ -218,7 +223,7 @@ export class Table {
     this.jars.splice(idx, 0, this.makeJar({ x, y: this.shelfY, s: .85, o: mine ? 1 : 0 })); this.m.shelf++; sfx.glass(); this.layShelf(); this.shelfInfo(); this.stickers(); this.jars.forEach(j => j.body.push({ r: rand(-50, 50) })); this.dim(false); await sleep(300);
   }
   async explode(e, mine, at) {
-    this.hot = null; const b = this.bad; this.bad = null; if (b) { b.wob.classList.add('mad'); await b.body.to({ s: 1.3 }, { k: 500, c: 30 }); } sfx.boom(); const bang = h(`<svg class="bang" viewBox="-100 -100 200 200" style="left:${this.cx}px;top:${this.cy}px"><use href="#burst"/></svg>`); this.root.append(bang); setTimeout(() => bang.remove(), 650); this.fx.boom(this.cx, this.cy, clamp(.8, this.bw / 105, 1.3)); b?.body.drop(); this.jolt(18); const fl = h('<div class="flash"></div>'); this.root.append(fl); setTimeout(() => fl.remove(), 500);
+    this.hot = null; const b = this.bad; this.bad = null; if (b) { b.wob.classList.add('mad'); await b.body.to({ s: 1.3 }, { k: 500, c: 30 }); } sfx.boom(); const bang = h(`<svg class="bang" viewBox="0 0 200 200" style="left:${this.cx}px;top:${this.cy}px"><use href="#burst" width="200" height="200"/></svg>`); this.root.append(bang); setTimeout(() => bang.remove(), 650); this.fx.boom(this.cx, this.cy, clamp(.8, this.bw / 105, 1.3)); b?.body.drop(); this.jolt(18); const fl = h('<div class="flash"></div>'); this.root.append(fl); setTimeout(() => fl.remove(), 500);
     this.m.out = [...this.m.out, e.p]; this.m.count[e.p] = 0; this.m.bad = Math.max(0, this.m.bad - 1); this.shelfInfo(); this.tell(e); this.marks();
     if (mine) { this.sel = null; this.draft = null; for (const c of this.cards.values()) { c.body.to({ x: c.body.x + rand(-160, 160), y: this.H + 200, r: rand(-90, 90), o: 0 }, { k: 60, c: 9, wait: rand(0, 200) }).then(() => c.body.drop()); } this.cards.clear(); this.away.clear(); setTimeout(() => sfx.sad(), 500); } else if (at.el) { const l = at.el.querySelector('.lid').cloneNode(true), box = h('<div class="flying"></div>'); box.append(l); this.layer.append(box); const body = new Body(box, { x: at.x, y: at.y }); body.push({ y: -900, x: rand(-260, 260), r: 900 }); body.to({ y: this.H + 160, o: .9, r: 540 }, { k: 9, c: 1.2 }); setTimeout(() => body.drop(), 1500); }
     await sleep(1250); this.dim(false);
@@ -235,7 +240,7 @@ export class Table {
     if (own) { el = own.el; body = own.body; } else if (pick) { el = pick.el; body = pick.body; this.picks.L.splice(this.picks.L.indexOf(pick), 1); if (card) face(el, card.t); } else { el = cardEl(card?.t); body = new Body(el, { x: A.x, y: A.y, s: .25, f: 180 }); this.layer.append(el); }
     if (from !== this.me) { this.m.count[from] = Math.max(0, (this.m.count[from] || 0) - 1); } this.closePicks(); el.style.zIndex = 430; this.marks();
     await body.to({ x: this.cx, y: this.cy, s: card ? this.ss * 1.1 : .7, f: card ? 0 : 180, r: rand(-4, 4), o: 1 }, { k: 210 }); await sleep(card ? 480 : 60);
-    if (to === this.me && card) { const c = { ...card, el, body }; this.cards.set(card.i, c); this.layHand(); sfx.card(); await sleep(120); } else { await body.to({ x: B.x, y: B.y, s: .2, f: 180, o: .4 }, { k: 210 }); body.drop(); if (to !== this.me) { this.m.count[to] = (this.m.count[to] || 0) + 1; this.marks(); this.bump(to); } }
+    if (to === this.me && card) { const c = { ...card, el, body }; this.cards.set(card.i, c); this.focusable(c); this.layHand(); sfx.card(); await sleep(120); } else { await body.to({ x: B.x, y: B.y, s: .2, f: 180, o: .4 }, { k: 210 }); body.drop(); if (to !== this.me) { this.m.count[to] = (this.m.count[to] || 0) + 1; this.marks(); this.bump(to); } }
   }
 
   /* ---- potrivește ecranul cu starea adevărată ---- */
@@ -263,15 +268,17 @@ export class Table {
   btnsClear() { this.btnKey = ''; this.btns.innerHTML = ''; }
   buttons(list = []) { const key = JSON.stringify(list.map(b => [b.t, b.c])); this.fns = list.map(b => b.f); if (key === this.btnKey) return; this.btnKey = key; this.btns.innerHTML = ''; list.forEach((b, i) => { const el = h(`<button class="btn ${b.c || ''}">${b.t}</button>`); el.onclick = ev => { ev.stopPropagation(); this.fns[i]?.(); }; this.btns.append(el); }); }
   fuse(ms, left = ms) { const f = this.fuseEl; f.getAnimations().forEach(a => a.cancel()); clearInterval(this.tk); if (!ms || left < 60) { f.style.opacity = 0; return; } f.style.opacity = 1; f.animate([{ transform: `scaleX(${clamp(0, left / ms, 1)})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards' }); }
-  clock(all = true) { const v = this.view, left = v.left - (Date.now() - v.at), key = (v.g.wait ? 'w' + v.g.wait.id : 't' + v.g.tid); if (key === this.clkKey && this.clkOn) return; this.clkKey = key; this.clkOn = false; clearTimeout(this.lateT); if (all) { this.clkOn = true; this.fuse(Math.min(v.ms, left), Math.min(v.ms, left)); } else { this.fuse(0); const late = 15000; this.lateT = setTimeout(() => { if (this.dead || this.view.g.wait || 't' + this.view.g.tid !== key) return; this.fuse(late, Math.min(late, this.view.left - (Date.now() - this.view.at))); if (this.view.g.turn === this.me) sfx.turn(); }, Math.max(0, left - late)); } }
+  clock(all = true) { const v = this.view; if (!v.ms) { this.clkOn = false; this.clkKey = ''; return this.fuse(0); } const left = v.left - (Date.now() - v.at), key = (v.g.wait ? 'w' + v.g.wait.id : 't' + v.g.tid); if (key === this.clkKey && this.clkOn) return; this.clkKey = key; this.clkOn = false; clearTimeout(this.lateT); if (all) { this.clkOn = true; this.fuse(Math.min(v.ms, left), Math.min(v.ms, left)); } else { this.fuse(0); const late = 15000; this.lateT = setTimeout(() => { if (this.dead || this.view.g.wait || 't' + this.view.g.tid !== key) return; this.fuse(late, Math.min(late, this.view.left - (Date.now() - this.view.at))); if (this.view.g.turn === this.me) sfx.turn(); }, Math.max(0, left - late)); } }
 
+  /* La rândul meu, borcanele de la capete tresar din când în când: pe ele se apasă. */
+  hop() { const on = this.view && !this.dead && this.canAct() && !this.sel && !this.P; for (const b of this.keys) b.disabled = !(this.canAct() || this.mode === 'side'); if (!on || calm() || document.hidden) return; for (const j of [this.jars[0], this.jars[this.jars.length - 1]]) j?.body.push({ y: -230, r: rand(-55, 55) }); }
   guide(now) {
-    if (this.running || !this.view || this.dead) return; const v = this.view, g = v.g, w = g.wait, me = this.me, inn = this.amIn(), name = p => this.who(p).name; if (g.phase === 'over') { this.hot = null; this.fuse(0); this.buttons(); return this.finale(); }
+    if (this.running || !this.view || this.dead) return; clearInterval(this.nudge); this.nudge = setInterval(() => this.hop(), 2600); setTimeout(() => { if (!this.dead) this.hop(); }, 350); const v = this.view, g = v.g, w = g.wait, me = this.me, inn = this.amIn(), name = p => this.who(p).name; if (g.phase === 'over') { this.hot = null; this.fuse(0); this.buttons(); return this.finale(); }
     const hot = new Set(), done = () => { const a = [...hot].join(), b = [...(this.hot || [])].join(); this.hot = hot; if (a !== b) this.layHand(now); };
     if (w) {
       this.clock();
       if (w.k === 'react') { const B = []; if (inn && w.act === 'maiia' && w.target === me && w.how === 'go' && this.has('satul')) { hot.add('satul'); B.push({ t: 'Sunt sătul!', c: 'sky', f: () => this.quick('satul', { a: 'refuse' }) }); } if (inn && w.last !== me && this.has('banu')) { hot.add('banu'); B.push({ t: 'Ba nu!', c: 'red', f: () => this.quick('banu', { a: 'nope' }) }); } this.buttons(B); return done(); }
-      if (w.k === 'bum') { if (w.who === me) { if (this.has('capac')) { hot.add('capac'); this.speak('Borcan stricat! Pune capacul!'); this.buttons([{ t: 'Pune capacul', c: 'gold', f: () => { sfx.tap(); this.post({ a: 'lid' }); } }]); } else { this.speak('Borcan stricat și n-ai capac…'); this.buttons(); } } else this.buttons(); return done(); }
+      if (w.k === 'bum') { if (w.who === me) { if (this.has('capac')) { hot.add('capac'); this.speak('Borcan stricat! Pune capacul!'); this.buttons([{ t: 'Pune capacul', c: 'gold', f: () => { sfx.tap(); if (this.post({ a: 'lid' })) this.buttons(); } }]); } else { this.speak('Borcan stricat și n-ai capac…'); this.buttons(); } } else this.buttons(); return done(); }
       if (w.k === 'hide') { if (w.who === me) this.startHide(); else { this.speak(`${name(w.who)} ascunde borcanul la loc pe raft.`); this.buttons(); } return done(); }
       if (w.k === 'gifts') { if (w.from.includes(me)) { const c = this.cards.get(this.sel); this.mode = 'gift'; this.speak(c ? GIVE(c.t) : w.to ? `E ziua la ${name(w.to)}. Alege o carte din mână și dă-i-o cadou.` : ''); this.buttons(c ? [{ t: 'Dă cartea', c: 'main', f: () => this.give(c) }] : []); } else { if (this.mode === 'gift') this.mode = null; this.speak(w.to === me ? `Așteptăm cadourile de la ${w.from.map(name).join(', ')}.` : 'Așteptăm cadourile.'); this.buttons(); } return done(); }
       if (w.k === 'pick') { if (w.who === me) { this.startPick(); this.speak(`Alege o carte de la ${name(w.target)}.`); } else this.speak(w.target === me ? `${name(w.who)} alege o carte din mâna ta.` : `${name(w.who)} alege o carte de la ${name(w.target)}.`); this.buttons(); return done(); }
@@ -298,6 +305,7 @@ export class Table {
     this.mode = null; this.draft = null; this.marks(); this.layShelf(); this.buttons(); this.post({ a: 'play', ids: d.ids, target: d.target, side: d.side, name: d.name });
   }
   tapWho(p) { if (this.mode === 'target' && this.targets().includes(p)) { this.draft.target = p; sfx.tap(); return this.ask(); } const c = this.cards.get(this.sel), o = c && this.canAct() ? this.options(c) : [], k = o[Math.min(this.optIdx, o.length - 1)]; if (k && NEEDS[k.act].includes('target') && !this.m.out.includes(p) && (k.act === 'maiia' || this.m.count[p])) return this.begin(k, { target: p }); const s = this.who(p); if (!this.view.g.wait && !this.draft) this.speak(this.m.out.includes(p) ? `${s.name} a ieșit.` : `${s.name} are ${num(this.m.count[p], 'o carte', 'cărți')}.`); }
+  onSide(s) { if (this.mode === 'side') return this.pickSide(s); const c = this.cards.get(this.sel), o = c && this.canAct() ? this.options(c)[0] : null; if (o && NEEDS[o.act].includes('side')) return this.begin(o, { side: s }); this.grabJar(s); }
   pickSide(s) { if (this.mode !== 'side') return; this.draft.side = s; sfx.tap(); this.ask(); }
   grabJar(s) { if (!this.canAct()) return; this.sel = null; const b = this.lift(s); this.shelfInfo(); b.el.style.zIndex = 400; this.early = { side: s, b }; this.early.go = this.center(b); this.layHand(); this.buttons(); this.speak(''); this.fuse(0); this.post({ a: 'take', side: s }); }
   quick(t, m) { const c = this.hand().find(c => c.t === t); if (!c || !this.post(m)) return; this.away.add(c.i); c.el.style.zIndex = 330; c.body.to({ x: this.cx + 14, y: this.cy + 6, s: this.ss, r: 9 }, { k: 300 }); sfx.card(); this.buttons(); this.layHand(); }
@@ -316,7 +324,7 @@ export class Table {
 
   /* ascund borcanul stricat */
   startHide() { const n = this.jars.length; if (this.mode !== 'hide') { this.mode = 'hide'; this.caret = Math.floor(rand(1, Math.max(1.9, n))); this.dim(true); } this.caretTo(this.caret); this.buttons([{ t: 'Ascunde-l aici', c: 'main', f: () => this.post({ a: 'hide', at: this.caret }) }, { t: 'La întâmplare', c: 'soft', f: () => { if (this.sent) return; this.caretTo(Math.floor(rand(0, n + 1))); this.post({ a: 'hide', at: this.caret }); } }]); }
-  caretTo(c) { const n = this.jars.length; c = clamp(0, c, n); if (c !== this.caret) sfx.tick(c % 5); this.caret = c; this.layShelf(false, 420); this.speak(c === 0 ? 'Trage-l unde vrei. Acum e primul din stânga.' : c === n ? 'Trage-l unde vrei. Acum e primul din dreapta.' : `Trage-l unde vrei. Acum e al ${c + 1}-lea din stânga și al ${n - c + 1}-lea din dreapta.`); }
+  caretTo(c) { const n = this.jars.length; c = clamp(0, c, n); if (c !== this.caret) sfx.tick(c % 5); this.caret = c; this.layShelf(false, 420); this.speak(c === 0 ? 'Trage-l unde vrei. Acum e primul din stânga.' : c === n ? 'Trage-l unde vrei. Acum e primul din dreapta.' : `Trage-l unde vrei. Acum e al ${c + 1}-\u2060lea din stânga și al ${n - c + 1}-\u2060lea din dreapta.`); }
 
   /* ---- degetul ---- */
   pointer() {
@@ -328,7 +336,7 @@ export class Table {
       if (this.mode === 'hide' && y < this.shelfY + 40 && y > this.topY) { this.P = { mode: 'hide' }; R.setPointerCapture(e.pointerId); return this.drift(x); }
       if (this.picks && !this.sent && y > this.cy - this.ch * .7 && y < this.cy + this.ch * .7) { this.P = { mode: 'pick' }; R.setPointerCapture(e.pointerId); return this.overPick(x); }
       if (this.peeked && Math.abs(y - this.cy) < this.ch * .7) { const c = this.peeked.L.find(c => Math.abs(c.px - x) < this.cw * .55); if (c) { this.peeked.at = this.peeked.at === c.k ? null : c.k; sfx.tap(); this.layPeek(); this.peekAsk(); return; } }
-      const s = shelfAt(x, y); if (s) { if (this.mode === 'side') return this.pickSide(s); const c = this.cards.get(this.sel), o = c && this.canAct() ? this.options(c)[0] : null; if (o && NEEDS[o.act].includes('side')) return this.begin(o, { side: s }); if (this.canAct()) { const j = s === 'L' ? this.jars[0] : this.jars[this.jars.length - 1]; this.P = { mode: 'jar', s, j, x, y }; R.setPointerCapture(e.pointerId); j?.body.to({ y: this.shelfY - 10, s: 1.1 }, { k: 500 }); } else if (!this.view.g.wait && this.amIn() && this.m.turn !== this.me) this.jars.forEach((j, i) => { if (i === 0 || i === this.jars.length - 1) j.body.push({ r: rand(-90, 90) }); }); return; }
+      const s = shelfAt(x, y); if (s) { const c = this.cards.get(this.sel), o = c && this.canAct() ? this.options(c)[0] : null; if (this.mode === 'side' || (o && NEEDS[o.act].includes('side'))) return this.onSide(s); if (this.canAct()) { const j = s === 'L' ? this.jars[0] : this.jars[this.jars.length - 1]; this.P = { mode: 'jar', s, j, x, y }; R.setPointerCapture(e.pointerId); j?.body.to({ y: this.shelfY - 10, s: 1.1 }, { k: 500 }); } else if (!this.view.g.wait && this.amIn() && this.m.turn !== this.me) this.jars.forEach((j, i) => { if (i === 0 || i === this.jars.length - 1) j.body.push({ r: rand(-90, 90) }); }); return; }
       const c = cardAt(x, y); if (c) { this.P = { mode: 'tap', c, x, y, was: this.sel === c.i }; R.setPointerCapture(e.pointerId); if (this.sel !== c.i) this.select(c.i); } else if (this.sel && !this.draft) this.select(null);
     });
     R.addEventListener('pointermove', e => {
@@ -356,7 +364,7 @@ export class Table {
   /* ---- final ---- */
   finale() {
     if (this.root.querySelector('.final')) return this.finalBtns(); const v = this.view, g = v.g, s = this.who(g.winner), me = g.winner === this.me; this.speak('');
-    const f = h(`<div class="final"><div class="crown">${icon('crown')}</div><div class="lid">${lidSvg(s.lid)}<b>${esc([...s.name][0])}</b></div><h2>${me ? 'Ai câștigat!' : esc(s.name) + ' a câștigat!'}</h2><p>${me ? 'Toți ceilalți au sărit în aer.' : 'E singurul om rămas întreg la masă.'.replace('singurul om', s.bot ? 'singurul bot' : 'singurul')}</p><div class="btns"></div></div>`); this.root.append(f); this.finalBtns(); if (me) { sfx.win(); this.fx.confetti(); } else if (g.seats.includes(this.me)) sfx.gift();
+    const f = h(`<div class="final"><div class="crown">${icon('crown')}</div><div class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></div><h2>${me ? 'Ai câștigat!' : esc(s.name) + ' a câștigat!'}</h2><p>${me ? 'Toți ceilalți au sărit în aer.' : 'E singurul om rămas întreg la masă.'.replace('singurul om', s.bot ? 'singurul bot' : 'singurul')}</p><div class="btns"></div></div>`); this.root.append(f); this.finalBtns(); if (me) { sfx.win(); this.fx.confetti(); } else if (g.seats.includes(this.me)) sfx.gift();
   }
   finalBtns() { const box = this.root.querySelector('.final .btns'), v = this.view, cap = v.cap === this.me, key = cap + v.cap; if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = ''; const add = (t, c, f) => { const b = h(`<button class="btn ${c}">${t}</button>`); b.onclick = f; box.append(b); }; if (cap) { add('Încă o partidă', 'main', () => { sfx.tap(); this.act({ a: 'start' }); }); add(this.solo ? 'Acasă' : 'Înapoi la masă', 'soft', () => this.solo ? this.leave() : this.act({ a: 'lobby' })); } else box.append(h(`<span class="wait">${esc(this.who(v.cap).name)} poate porni încă o partidă.</span>`)); }
 }

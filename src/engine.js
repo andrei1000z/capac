@@ -62,7 +62,7 @@ const endIndex = (G, side) => side === 'L' ? 0 : G.shelf.length - 1;
 
 function note(G, e, x) {
   const o = { s: ++G.seq, ...e }; if (x) o.x = x;
-  G.ev.push(o); if (G.ev.length > 36) G.ev.shift();
+  G.ev.push(o); if (G.ev.length > 16) G.ev.shift();
 }
 function setWait(G, w) { G.wait = w ? { id: ++G.wid, ...w } : null; if (!w) G.tid++; }
 function spend(G, p, t) { const h = G.hands[p], k = h.findIndex(c => c.t === t); const c = h.splice(k, 1)[0]; return c; }
