@@ -1,0 +1,15 @@
+{
+  "name": "capac",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Capac, joc de cărți online pentru 2-8 prieteni",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/sim.mjs 400"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "uqr": "^0.1.2"
+  }
+}

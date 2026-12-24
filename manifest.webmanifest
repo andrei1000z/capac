@@ -1,0 +1,17 @@
+{
+  "name": "Capac",
+  "short_name": "Capac",
+  "description": "Joc de cărți online pentru 2–8 prieteni",
+  "lang": "ro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dce7c6",
+  "theme_color": "#dce7c6",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
