@@ -11,7 +11,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; backgrou
 button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0 }
 button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none }
 :focus-visible { outline: 3px solid var(--cer); outline-offset: 3px }
-#app { height: 100dvh; position: relative; overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+#app { height: 100dvh; position: relative; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 .ic { width: 24px; height: 24px; display: block }
 
 header { position: absolute; z-index: 700; inset: env(safe-area-inset-top) 0 auto; height: 50px; display: flex; align-items: center; padding: 0 6px; pointer-events: none }
@@ -79,14 +79,17 @@ header i { flex: 1 }
 #toast.on { transform: translate(-50%, 0) }
 
 /* masa de joc */
-#table { position: absolute; inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: apare .3s }
+#table { position: absolute; inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: apare .3s }
 @keyframes apare { from { opacity: 0 } }
 .who { position: absolute; width: var(--ls); height: var(--ls); margin: calc(var(--ls) / -2); z-index: 80; border-radius: 50% }
 .who > .lid { position: absolute; inset: 0; font-size: calc(var(--ls) * .34); border-radius: 50%; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), opacity .3s, filter .3s; box-shadow: 0 0 0 3px var(--masa) }
 .hold { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1) }
 .hold i { position: absolute; width: var(--fw); height: calc(var(--fw) * 1.4); left: calc(var(--fw) / -2); top: 0; border-radius: calc(var(--fw) * .12); background: #2f6446; box-shadow: inset 0 0 0 1.5px #6fa97f, 0 0 0 1.5px var(--masa); transform-origin: 50% 0; transform: rotate(var(--a)) translateY(calc(var(--ls) * .4)); transition: transform .26s cubic-bezier(.3, 1.2, .5, 1); animation: apare .2s }
 .who.now .hold { transform: scale(1.08) }
-.who .nm { position: absolute; top: calc(100% - 3px); left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700; white-space: nowrap; max-width: 132px; overflow: hidden; text-overflow: ellipsis; background: var(--masa); color: var(--cern); padding: 1px 9px 2px; border-radius: 99px; line-height: 1.25 }
+.who .nm { position: absolute; top: calc(100% - 3px); left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700; white-space: nowrap; width: max-content; max-width: min(200px, var(--nm, 132px)); overflow: hidden; background: var(--masa); color: var(--cern); padding: 1px 9px 2px; border-radius: 99px; line-height: 1.25 }
+.who .nm span { display: flex }
+.who .nm i { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.who .nm em { font-style: normal; flex: none; white-space: pre }
 .who .ct { position: absolute; left: 78%; top: -4%; min-width: 23px; height: 23px; padding: 0 5px; border-radius: 99px; background: var(--hartie); color: #14301f; font-size: 14px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--masa) }
 .ring .who .ct { min-width: 19px; height: 19px; font-size: 12px }
 .who .ct:empty { display: none }
@@ -110,6 +113,10 @@ header i { flex: 1 }
 .ring .knows { left: calc(var(--dkx) - var(--dkw) / 2); top: calc(var(--dkb) + 30px); transform: none; flex-direction: row }
 .left, .knows { transition: opacity .2s }
 .dim .left, .dim .knows { opacity: 0 }
+/* locul gol unde ajung cărțile jucate */
+.slot { position: absolute; left: var(--plx); top: var(--dkt); width: var(--dkw); height: calc(var(--dkw) * 1.4); transform: translateX(-50%); border-radius: calc(var(--dkw) * .09); background: color-mix(in srgb, var(--cern) 6%, transparent); opacity: 0; transition: opacity .3s; pointer-events: none }
+.liber .slot { opacity: 1 }
+.dim .slot { opacity: 0 }
 .layer { position: absolute; inset: 0; pointer-events: none }
 .layer > * { position: absolute; left: 0; top: 0 }
 .card { width: var(--cw); height: calc(var(--cw) * 1.4); margin: calc(var(--cw) * -.7) 0 0 calc(var(--cw) * -.5); font-size: calc(var(--cw) / 10); border-radius: calc(var(--cw) * .09); overflow: hidden; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--masa) 70%, transparent), 0 2px 6px rgb(10 30 18 / .18) }
@@ -222,7 +229,7 @@ dialog h2 { font-size: 25px; font-weight: 800; line-height: 1.15 }
 
 @media (min-width: 721px) {
   .say p { font-size: 19px }
-  .who .nm { font-size: 16px; max-width: 170px }
+  .who .nm { font-size: 16px }
   .left { font-size: 15px }
   .emo { right: calc(50% - min(470px, 45vw)) }
   .emos { right: calc(50% - min(470px, 45vw)) }

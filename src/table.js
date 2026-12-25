@@ -20,10 +20,10 @@ const bombEl = () => h(`<div class="big"><div class="wob">${use('b-body')}${use(
 export class Table {
   constructor(root, o) {
     Object.assign(this, o); this.root = root; this.view = null; this.next = null; this.seq = 0; this.gnum = 0; this.cards = new Map(); this.pile = []; this.sel = null; this.optIdx = 0; this.away = new Set(); this.m = { count: {}, deck: 0, bad: 0, out: [], turn: null, due: 1 };
-    root.innerHTML = `<div class="whos"></div><div class="layer"><div class="deck"></div></div><p class="left"></p><div class="knows"></div><div class="stagebox"></div>
+    root.innerHTML = `<div class="whos"></div><div class="slot"></div><div class="layer"><div class="deck"></div></div><p class="left"></p><div class="knows"></div><div class="stagebox"></div>
       <div class="say"><i class="fuse"></i><p aria-live="polite"></p><div class="btns"></div></div><button class="trage">Trage o carte</button><div class="emos" hidden>${EMO.map(e => `<button>${e}</button>`).join('')}</div><button class="emo" aria-label="Trimite o reacție">${icon('smile')}</button><canvas class="fx"></canvas>`;
     const $ = q => root.querySelector(q); this.$ = $; this.whos = $('.whos'); this.layer = $('.layer'); this.deckEl = $('.deck'); this.box = $('.stagebox'); this.txt = $('.say p'); this.btns = $('.btns'); this.fuseEl = $('.fuse'); this.fx = new Fx($('.fx')); this.trage = $('.trage'); this.trage.onclick = () => this.drawCard();
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(root); this.pointer();
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(root); this.pointer(); root.onscroll = () => { root.scrollTop = root.scrollLeft = 0; };
     $('.emo').onclick = () => { $('.emos').hidden = !$('.emos').hidden; sfx.tap(); }; $('.emos').onclick = e => { if (e.target.tagName !== 'BUTTON') return; $('.emos').hidden = true; if (Date.now() - (this.lastEmo || 0) < 900) return; this.lastEmo = Date.now(); this.emo(e.target.textContent); };
     this.size();
   }
@@ -35,8 +35,8 @@ export class Table {
     this.cw = Math.round(wide ? clamp(80, H * .138, 124) : clamp(70, Math.min(W * .212, H * .115), 104)); const ch = this.ch = this.cw * 1.4;
     this.sayH = wide ? 108 : H < 680 ? 92 : 104; this.selY = H - ch * .55 - (wide ? 16 : 10); this.handY = H - ch * (wide ? .5 : .4); this.infoY = Math.round(this.selY - ch * .55 - 6 - this.sayH);
     const k = this.oppCount || 1, ring = this.ring = !wide && k > 4; this.lidS = wide ? 60 : ring ? 44 : k === 1 ? 60 : k > 3 ? 48 : 52; this.topY = k === 1 || W > 900 ? 12 : 46; this.fw = ring ? 0 : Math.round(this.lidS * (k > 3 && !wide ? .5 : .56)); this.oppH = this.lidS + (ring ? 26 : this.fw * 1.4 * .72 + 8);
-    const a = this.topY + this.oppH, b = this.infoY; this.stageH = b - a; this.ss = clamp(.7, (this.stageH - 62) / ch, wide ? 1.4 : Math.min(1.42, (W - (ring ? 178 : 90)) / 2 / this.cw)); this.root.classList.toggle('ring', ring); this.cx = W / 2; this.cy = a + (this.stageH - 40) / 2; this.dx = this.cw * this.ss * .5 + (wide ? 18 : 11); this.midY = a + this.stageH / 2; this.bw = Math.round(clamp(84, this.stageH * .56, 190));
-    const st = this.root.style; for (const [n, v] of Object.entries({ cw: this.cw, ls: this.lidS, bw: this.bw, fw: this.fw, info: this.infoY, sayh: this.sayH, stt: a, sth: this.stageH, dkx: this.cx - this.dx, dkb: this.cy + ch * this.ss / 2, dkt: this.cy - ch * this.ss / 2, dkw: this.cw * this.ss })) st.setProperty('--' + n, v + 'px');
+    const a = this.topY + this.oppH, b = this.infoY; this.stageH = b - a; this.ss = clamp(.7, (this.stageH - 62) / ch, wide ? 1.4 : Math.min(1.42, (W - (ring ? 196 : 90)) / 2 / this.cw)); this.root.classList.toggle('ring', ring); this.cx = W / 2; this.cy = a + (this.stageH - 40) / 2; this.dx = this.cw * this.ss * .5 + (wide ? 18 : 11); this.midY = a + this.stageH / 2; this.bw = Math.round(clamp(84, this.stageH * .56, 190));
+    const st = this.root.style; for (const [n, v] of Object.entries({ cw: this.cw, ls: this.lidS, bw: this.bw, fw: this.fw, info: this.infoY, sayh: this.sayH, stt: a, sth: this.stageH, dkx: this.cx - this.dx, plx: this.cx + this.dx, dkb: this.cy + ch * this.ss / 2, dkt: this.cy - ch * this.ss / 2, dkw: this.cw * this.ss })) st.setProperty('--' + n, v + 'px');
   }
   resize() { if (this.root.clientWidth === this.W && this.root.clientHeight === this.H) return; this.size(); this.fx.size(this.W, this.H); if (!this.view) return; this.seats(); this.layDeck(true); this.layHand(true); this.layPile(true); this.bad?.body.put({ x: this.cx, y: this.midY }); if (this.peeked) this.layPeek(true); if (this.picks) this.layPicks(true); if (this.spread) this.caretTo(this.caret, true); }
 
@@ -55,7 +55,7 @@ export class Table {
     }
     this.running = false; if (!this.dead) this.guide();
   }
-  clear() { for (const c of this.cards.values()) c.body.drop(); this.cards.clear(); for (const c of this.pile) c.body.drop(); this.pile = []; this.top?.body.drop(); this.top = null; this.dropBad(); this.closePeek(); this.closePicks(); this.closeSpread(); this.sel = null; this.draft = null; this.early?.c.body.drop(); this.early = null; this.sent = null; this.away.clear(); this.mode = null; this.box.innerHTML = ''; this.root.querySelector('.final')?.remove(); this.m = { count: {}, deck: 0, bad: 0, out: [], turn: null, due: 1 }; }
+  clear() { for (const c of this.cards.values()) c.body.drop(); this.cards.clear(); for (const c of this.pile) c.body.drop(); this.pile = []; this.layPile(); this.top?.body.drop(); this.top = null; this.dropBad(); this.closePeek(); this.closePicks(); this.closeSpread(); this.sel = null; this.draft = null; this.early?.c.body.drop(); this.early = null; this.sent = null; this.away.clear(); this.mode = null; this.box.innerHTML = ''; this.root.querySelector('.final')?.remove(); this.m = { count: {}, deck: 0, bad: 0, out: [], turn: null, due: 1 }; }
   priv(s) { return this.view.mine?.x?.[s]; }
   who(p) { return this.view.seats.find(s => s.id === p) || { id: p, name: '?', lid: 0 }; }
   amIn() { return !!this.view.g.seats.includes(this.me) && !this.m.out.includes(this.me); }
@@ -66,9 +66,9 @@ export class Table {
     const n = opp.length, W = Math.min(this.W, this.wide ? 1000 : 9999), x0 = (this.W - W) / 2; this.spots = {};
     /* mulți pe un telefon: stau în jurul mesei, de la stânga mea, pe sus, până la dreapta mea */
     const sideN = this.ring ? (n > 6 ? 2 : 1) : 0, topN = n - 2 * sideN, stepY = Math.min(78, Math.max(66, (this.stageH - 10) / 2));
-    this.whos.innerHTML = ''; opp.forEach((p, i) => {
+    this.whos.innerHTML = ''; this.whos.style.setProperty('--nm', (n === 1 ? 240 : Math.floor(W / topN) - 4) + 'px'); opp.forEach((p, i) => {
       const s = this.who(p), k = i - sideN, up = k < 0 ? -k : k >= topN ? k - topN + 1 : 0, x = up ? (k < 0 ? 39 : this.W - 39) : x0 + W * (k + .5) / topN, y = this.topY + this.lidS / 2 + up * stepY;
-      const el = h(`<button class="who" data-p="${p}" style="left:${x}px;top:${y}px"><span class="hold"></span><span class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></span><span class="ct"></span><span class="nm">${esc(s.name)}</span></button>`);
+      const el = h(`<button class="who" data-p="${p}" style="left:${x}px;top:${y}px"><span class="hold"></span><span class="lid">${lidSvg(s.lid)}<b>${esc(initial(s.name))}</b></span><span class="ct"></span><span class="nm"><span><i>${esc(s.name)}</i><em></em></span></span></button>`);
       el.onclick = () => this.tapWho(p); this.whos.append(el); this.spots[p] = { x, y, el };
     });
     this.spots[this.me] = { x: this.W / 2, y: this.H - 30, el: null }; this.marks();
@@ -76,7 +76,7 @@ export class Table {
   marks() {
     const v = this.view, m = this.m; for (const p of this.opp || []) {
       const el = this.spots[p].el, s = this.who(p), out = m.out.includes(p), n = out ? 0 : m.count[p] ?? 0, can = this.mode === 'target' && this.targets().includes(p), now = m.turn === p && !out; el.className = 'who' + (now ? ' now' : '') + (out ? ' out' : '') + (can ? ' can' : '') + (!s.on && !out ? ' off' : '');
-      el.querySelector('.ct').textContent = out ? '' : n; el.querySelector('.nm').textContent = now && m.due > 1 ? `${s.name}, ${m.due} ture` : s.name; el.setAttribute('aria-label', `${s.name}, ${s.on || s.bot ? '' : 'fără net, '}${out ? 'a ieșit' : num(n, 'o carte', 'cărți')}`);
+      el.querySelector('.ct').textContent = out ? '' : n; el.querySelector('.nm i').textContent = s.name; el.querySelector('.nm em').textContent = now && m.due > 1 ? `, ${m.due} ture` : ''; el.setAttribute('aria-label', `${s.name}, ${s.on || s.bot ? '' : 'fără net, '}${out ? 'a ieșit' : num(n, 'o carte', 'cărți')}`);
       const box = el.firstChild, k = this.fw ? Math.min(n, 14) : 0; while (box.children.length > k) box.lastChild.remove(); while (box.children.length < k) box.append(document.createElement('i')); const T = Math.min(128, 19 * k); [...box.children].forEach((c, i) => c.style.setProperty('--a', (k > 1 ? T / 2 - T * i / (k - 1) : 0).toFixed(1) + 'deg'));
     }
     this.root.classList.toggle('mine', m.turn === this.me && v.g.phase === 'play');
@@ -133,7 +133,7 @@ export class Table {
   select(id) { if (this.sel === id) return; this.sel = id; this.optIdx = 0; if (id) sfx.tap(); this.layHand(); this.guide(); }
 
   /* ---- cărțile jucate ---- */
-  layPile(now) { this.pile.forEach((c, i) => { const top = c.run === this.runNo, at = { x: this.cx + this.dx + c.dx * this.cw * (top ? 1 : .4), y: this.cy + c.dy, r: c.r, s: this.ss * (top && c.many ? .86 : 1), f: 0, o: 1 }; c.el.style.zIndex = 100 + i; now ? c.body.put(at) : c.body.to(at, { k: 260 }); }); while (this.pile.length > 9) this.pile.shift().body.drop(); }
+  layPile(now) { this.root.classList.toggle('liber', !this.pile.length); this.pile.forEach((c, i) => { const top = c.run === this.runNo, at = { x: this.cx + this.dx + c.dx * this.cw * (top ? 1 : .4), y: this.cy + c.dy, r: c.r, s: this.ss * (top && c.many ? .86 : 1), f: 0, o: 1 }; c.el.style.zIndex = 100 + i; now ? c.body.put(at) : c.body.to(at, { k: 260 }); }); while (this.pile.length > 9) this.pile.shift().body.drop(); }
   toPile(cards, same) { if (!same) this.runNo = (this.runNo || 0) + 1; const n = cards.length; cards.forEach((c, i) => { c.el.classList.add('played'); c.el.removeAttribute('tabindex'); c.el.removeAttribute('role'); c.run = this.runNo; c.many = n > 1; c.dx = same ? rand(-.1, .16) : (i - (n - 1) / 2) * (n > 3 ? .3 : .38); c.dy = same ? rand(-8, 8) : Math.abs(i - (n - 1) / 2) * 5; c.r = same ? rand(-14, 14) : (i - (n - 1) / 2) * 7 + rand(-3, 3); this.pile.push(c); }); this.dim(false); this.layPile(); }
 
   /* ---- ce se întâmplă, pe rând ---- */

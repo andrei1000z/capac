@@ -29,7 +29,7 @@ app.innerHTML = `
 
 /* ---- cele cinci cărți: titlul, codul mesei, și locul unde scrii codul ---- */
 const rack = $('.rack'), slots = [], LET = 'CAPAC', INSIDE = ['costel', 'gogu', 'nuti', 'marcel', 'maiia', 'satul'];
-for (let i = 0; i < 5; i++) { const el = h('<button class="hc" type="button" tabindex="-1"><span class="fl"><span class="lt"><b></b></span><span class="ar"></span></span></button>'); el.onclick = () => flip(i); $('.ar', el).append(cardEl('costel')); rack.append(el); slots.push(el); }
+for (let i = 0; i < 5; i++) { const el = h('<button class="hc" type="button" tabindex="-1"><span class="fl"><span class="lt"><b></b></span><span class="ar" aria-hidden="true"></span></span></button>'); el.onclick = () => flip(i); $('.ar', el).append(cardEl('costel')); rack.append(el); slots.push(el); }
 const hfx = new Fx($('#hfx')); const fit = () => hfx.size(innerWidth, innerHeight); fit(); addEventListener('resize', fit);
 const POP = 'cubic-bezier(.3,1.6,.5,1)';
 function letters(t, caret = -1) { slots.forEach((j, i) => { const b = $('.lt b', j), c = t[i] || ''; j.classList.toggle('caret', i === caret); if (b.textContent === c) return; if (calm() || !b.textContent) { b.textContent = c; if (c && !calm()) b.animate([{ transform: 'scale(.4)' }, { transform: 'none' }], { duration: 170, easing: POP }); return; } b.animate([{ transform: 'none' }, { transform: 'scaleY(0)' }], { duration: 130, delay: i * 55, fill: 'both' }).onfinish = () => { b.textContent = c; b.getAnimations().forEach(a => a.cancel()); b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 190, easing: POP }); }; }); }
