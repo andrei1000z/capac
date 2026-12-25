@@ -1,15 +1,16 @@
 # Capac
 
-Joc de cărți online pentru 2–8 prieteni, fiecare pe telefonul sau laptopul lui: **https://andrei1000z.github.io/capac/**
+Joc de cărți online, de jucat cu fratele sau cu prietenii: **https://andrei1000z.github.io/capac/**
 
-Pe raft sunt borcane închise. La rândul tău iei unul de la un capăt, din stânga sau din dreapta. În cele mai multe găsești o carte, dar câteva sunt stricate și sar în aer. Ultimul rămas la masă câștigă. Titlul se citește la fel din ambele capete, ca raftul.
+Trageți pe rând câte o carte din teanc. Cine trage bomba și n-are capac sare în aer. Ultimul rămas câștigă.
 
 ## Cum se joacă
 
-- **Cu prietenii:** apeși „Joacă cu prietenii” și trimiți linkul, arăți codul QR sau spui codul de pe borcane. Locurile goale pot fi luate de boți.
-- **Singur:** trei boți, merge și fără net.
+- **Prima oară:** „Joacă cu prietenii”, apoi trimiți linkul, arăți codul QR sau spui codul de pe cărți.
+- **De a doua oară:** pe ecranul de start apare „Joacă cu …” și intrați amândoi la aceeași masă, cu scorul păstrat. Nu mai trebuie alt link.
+- **Singur:** cu trei boți, merge și fără net.
 
-Regulile complete sunt în joc, la semnul de întrebare.
+Merge de la 2 la 8 jucători. Regulile complete sunt în joc, la semnul de întrebare.
 
 ## Cum e făcut
 

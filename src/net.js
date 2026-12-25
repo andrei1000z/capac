@@ -59,7 +59,7 @@ export async function keys(code) {
   const open = async (k, u) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, k, u.slice(12)));
   const keyFor = who => { if (!sub.has(who)) sub.set(who, crypto.subtle.digest('SHA-256', new Uint8Array([...raw.slice(16, 48), ...enc.encode(who)])).then(d => aes(new Uint8Array(d).slice(0, 16)))); return sub.get(who); };
   return {
-    topic: 'capac1/' + [...raw.slice(48, 60)].map(x => x.toString(16).padStart(2, '0')).join(''),
+    topic: 'capac2/' + [...raw.slice(48, 60)].map(x => x.toString(16).padStart(2, '0')).join(''),
     seal: o => seal(main, enc.encode(JSON.stringify(o))), open: async u => JSON.parse(dec.decode(await open(main, u))),
     sealFor: async (who, o) => b64(await seal(await keyFor(who), enc.encode(JSON.stringify(o)))),
     openFor: async (who, s) => JSON.parse(dec.decode(await open(await keyFor(who), un64(s))))

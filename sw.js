@@ -1,5 +1,5 @@
 /* Întâi de pe net, ca să ai mereu ultima variantă; fără net, din ce s-a păstrat (merge jocul cu boți). */
-const CUTIE = 'capac-1';
+const CUTIE = 'capac-2';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CUTIE).then(c => c.addAll(['./', 'fonts/gabarito.woff2', 'fonts/gabarito-ro.woff2', 'icons/icon.svg'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CUTIE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

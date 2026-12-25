@@ -4,12 +4,12 @@ export const VEG = ['costel', 'gogu', 'nuti', 'marcel'];
 export const ACTIONS = ['satul', 'maiia', 'lanterna', 'cutremur', 'ziua', 'banu'];
 export const NAMEABLE = ['capac', ...ACTIONS, ...VEG];
 export const MAX_PLAYERS = 8;
-export const HAND = 5;
+export const HAND = 6; /* plus un capac */
 
 export const TIME = {
   react: 3800,   // cât ai la dispoziție să spui „Ba nu!”
-  gift: 14000,
-  peek: 16000,
+  gift: 15000,
+  peek: 14000,
   pick: 9000,
   lid: 9000,     // să pui capacul
   boom: 2300,    // n-ai capac: câteva clipe până sare
@@ -21,9 +21,9 @@ const isVeg = t => VEG.includes(t);
 
 /* Câte cărți din fiecare, după numărul de jucători. */
 export function recipe(n) {
-  const shelf = 9 + 5 * n, bad = n - 1, lids = n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
-  const rest = shelf - bad - lids + HAND * n;
-  const share = { satul: .115, maiia: .1, lanterna: .125, cutremur: .07, ziua: .055, banu: .12 };
+  const left = 16 + 5 * n, bad = n - 1, lids = n <= 4 ? 2 : n <= 6 ? 3 : 4; /* left = cât rămâne în teanc după împărțit */
+  const rest = left - bad - lids + HAND * n;
+  const share = { satul: .105, maiia: .1, lanterna: .12, cutremur: .085, ziua: .075, banu: .115 };
   const deck = {}; let used = 0;
   for (const t in share) { deck[t] = Math.max(2, Math.round(rest * share[t])); used += deck[t]; }
   const veg = rest - used;
@@ -36,43 +36,48 @@ export function shuffle(a, rnd) {
   return a;
 }
 
+/* deck[0] e cartea de deasupra. due = câte ture mai are de făcut cel care e la rând. */
 export function newGame(pids, rnd, num = 1) {
   const { deck, lids, bad } = recipe(pids.length);
   let id = 0; const mk = t => ({ i: ++id, t });
   const pool = []; for (const t in deck) for (let k = 0; k < deck[t]; k++) pool.push(mk(t));
   shuffle(pool, rnd);
   const G = {
-    num, phase: 'play', seats: [...pids], hands: {}, out: [], shelf: [], pile: [],
-    turn: null, wait: null, wid: 0, tid: 0, know: {}, labels: {}, winner: null, seq: 0, ev: []
+    num, phase: 'play', seats: [...pids], hands: {}, out: [], deck: [], pile: [],
+    turn: null, due: 1, pushed: false, wait: null, wid: 0, tid: 0, know: {}, winner: null, seq: 0, ev: []
   };
   for (const p of pids) { G.hands[p] = [mk('capac'), ...pool.splice(0, HAND)]; G.know[p] = {}; }
   for (let k = 0; k < lids; k++) pool.push(mk('capac'));
   for (let k = 0; k < bad; k++) pool.push(mk('bum'));
-  G.shelf = shuffle(pool, rnd);
+  G.deck = shuffle(pool, rnd);
   G.turn = pids[Math.floor(rnd() * pids.length)];
-  note(G, { e: 'deal' }); G.tid++; note(G, { e: 'turn', p: G.turn });
+  note(G, { e: 'deal' }); G.tid++; note(G, { e: 'turn', p: G.turn, due: 1 });
   return G;
 }
 
 export const alive = G => G.seats.filter(p => !G.out.includes(p));
 export const isAlive = (G, p) => G.seats.includes(p) && !G.out.includes(p);
-export const badLeft = G => G.shelf.reduce((n, c) => n + (c.t === 'bum'), 0);
+export const badLeft = G => G.deck.reduce((n, c) => n + (c.t === 'bum'), 0);
 const has = (G, p, t) => G.hands[p].some(c => c.t === t);
-const endIndex = (G, side) => side === 'L' ? 0 : G.shelf.length - 1;
 
 function note(G, e, x) {
   const o = { s: ++G.seq, ...e }; if (x) o.x = x;
   G.ev.push(o); if (G.ev.length > 16) G.ev.shift();
 }
 function setWait(G, w) { G.wait = w ? { id: ++G.wid, ...w } : null; if (!w) G.tid++; }
-function spend(G, p, t) { const h = G.hands[p], k = h.findIndex(c => c.t === t); const c = h.splice(k, 1)[0]; return c; }
+function spend(G, p, t) { const h = G.hands[p], k = h.findIndex(c => c.t === t); return h.splice(k, 1)[0]; }
 
-function nextTurn(G) {
+/* Cine urmează după cineva. */
+export function after(G, p) { let k = G.seats.indexOf(p); do k = (k + 1) % G.seats.length; while (G.out.includes(G.seats[k])); return G.seats[k]; }
+
+function nextTurn(G, due = 1, pushed = false) {
   const live = alive(G);
   if (live.length === 1) { G.phase = 'over'; G.winner = live[0]; G.wait = null; note(G, { e: 'win', p: live[0] }); return; }
-  let k = G.seats.indexOf(G.turn);
-  do k = (k + 1) % G.seats.length; while (G.out.includes(G.seats[k]));
-  G.turn = G.seats[k]; setWait(G, null); note(G, { e: 'turn', p: G.turn });
+  G.turn = after(G, G.turn); G.due = due; G.pushed = pushed; setWait(G, null); note(G, { e: 'turn', p: G.turn, due });
+}
+/* S-a terminat o tură. Dacă mai are de făcut, rămâne la rând. */
+function oneDone(G) {
+  if (--G.due > 0) { setWait(G, null); note(G, { e: 'more', p: G.turn, due: G.due }); } else nextTurn(G);
 }
 
 /* Ce înseamnă cărțile alese: o acțiune, o pereche, trei la fel, patru diferite sau nimic. */
@@ -86,7 +91,7 @@ export function meaning(types) {
   return null;
 }
 export const NEEDS = {
-  satul: [], maiia: ['target', 'side'], lanterna: ['side'], cutremur: [], ziua: [],
+  satul: [], maiia: [], lanterna: [], cutremur: [], ziua: ['target'],
   doi: ['target'], trei: ['target', 'name'], patru: ['fetch']
 };
 
@@ -97,98 +102,70 @@ const YES = { ok: true };
 
 /* O mișcare făcută de un jucător. */
 export function apply(G, p, m, rnd) {
-  if (G.phase !== 'play' || !isAlive(G, p)) return no('nu acum');
+  if (G.phase !== 'play' || !isAlive(G, p)) return no('Nu acum.');
   const w = G.wait, mine = G.turn === p;
 
   switch (m.a) {
-    case 'take': {
-      if (w || !mine) return no('nu e rândul tău');
-      if (m.side !== 'L' && m.side !== 'R') return no('capăt');
-      open(G, p, m.side); return YES;
-    }
+    case 'take': if (w || !mine) return no('Nu e rândul tău.'); draw(G, p); return YES;
     case 'play': {
-      if (w || !mine) return no('nu e rândul tău');
+      if (w || !mine) return no('Nu e rândul tău.');
       const ids = [...new Set(m.ids || [])], cards = ids.map(i => G.hands[p].find(c => c.i === i));
-      if (!cards.length || cards.some(c => !c)) return no('nu ai cartea');
-      const types = cards.map(c => c.t), act = meaning(types); if (!act) return no('nu merg împreună');
+      if (!cards.length || cards.some(c => !c)) return no('Nu mai ai cartea asta.');
+      const types = cards.map(c => c.t), act = meaning(types); if (!act) return no('Cărțile astea nu merg împreună.');
       const need = NEEDS[act], w2 = { k: 'react', by: p, act, types, nopes: 0, last: p, ms: TIME.react };
       if (need.includes('target')) {
-        if (m.target === p || !isAlive(G, m.target)) return no('alege pe cineva');
-        if (act !== 'maiia' && !G.hands[m.target].length) return no('n-are nicio carte');
+        if (m.target === p || !isAlive(G, m.target)) return no('Alege pe cineva.');
+        if (!G.hands[m.target].length) return no('N-are nicio carte.');
         w2.target = m.target;
       }
-      if (need.includes('side')) { if (m.side !== 'L' && m.side !== 'R') return no('alege un capăt'); w2.side = m.side; }
-      if (need.includes('name')) { if (!NAMEABLE.includes(m.name)) return no('alege o carte'); w2.name = m.name; }
-      if (need.includes('fetch')) { if (!fetchable(G).includes(m.name)) return no('alege o carte'); w2.name = m.name; }
+      if (act === 'maiia') w2.target = after(G, p);
+      if (need.includes('name')) { if (!NAMEABLE.includes(m.name)) return no('Alege o carte.'); w2.name = m.name; }
+      if (need.includes('fetch')) { if (!fetchable(G).includes(m.name)) return no('Alege o carte.'); w2.name = m.name; }
       G.hands[p] = G.hands[p].filter(c => !ids.includes(c.i)); G.pile.push(...cards);
-      note(G, { e: 'play', p, t: types, act, to: w2.target, side: w2.side, name: w2.name });
+      note(G, { e: 'play', p, t: types, act, to: w2.target, name: w2.name });
       setWait(G, w2); return YES;
     }
     case 'nope': {
-      if (!w || w.k !== 'react') return no('prea târziu');
-      if (w.last === p) return no('e cartea ta');
-      if (!has(G, p, 'banu')) return no('n-ai „Ba nu!”');
-      G.pile.push(spend(G, p, 'banu')); w.refuse ? w.refuse.nopes++ : w.nopes++; w.last = p;
+      if (!w || w.k !== 'react') return no('Prea târziu.');
+      if (w.last === p) return no('E cartea ta.');
+      if (!has(G, p, 'banu')) return no('N-ai „Ba nu!”.');
+      G.pile.push(spend(G, p, 'banu')); w.nopes++; w.last = p;
       note(G, { e: 'nope', p, on: outcome(w) }); setWait(G, { ...w, ms: TIME.react }); return YES;
     }
-    case 'refuse': {
-      if (!w || w.k !== 'react' || w.act !== 'maiia' || w.target !== p) return no('nu acum');
-      if (outcome(w) !== 'go') return no('nu mai e nevoie');
-      if (!has(G, p, 'satul')) return no('n-ai „Sunt sătul!”');
-      G.pile.push(spend(G, p, 'satul')); note(G, { e: 'refuse', p });
-      setWait(G, { ...w, refuse: { nopes: 0 }, last: p, ms: TIME.react }); return YES;
-    }
     case 'gift': {
-      if (!w || w.k !== 'gifts' || !w.from.includes(p)) return no('nu acum');
-      const k = G.hands[p].findIndex(c => c.i === m.id); if (k < 0) return no('nu ai cartea');
-      const c = G.hands[p].splice(k, 1)[0]; G.hands[w.to].push(c); w.from = w.from.filter(q => q !== p);
-      note(G, { e: 'gift', p, to: w.to }, { [p]: c, [w.to]: c });
-      if (!w.from.length) setWait(G, null);
-      return YES;
+      if (!w || w.k !== 'gift' || w.who !== p) return no('Nu acum.');
+      const k = G.hands[p].findIndex(c => c.i === m.id); if (k < 0) return no('Nu mai ai cartea asta.');
+      const c = G.hands[p].splice(k, 1)[0]; G.hands[w.to].push(c);
+      note(G, { e: 'gift', p, to: w.to }, { [p]: c, [w.to]: c }); setWait(G, null); return YES;
     }
     case 'pick': {
-      if (!w || w.k !== 'pick' || w.who !== p) return no('nu acum');
+      if (!w || w.k !== 'pick' || w.who !== p) return no('Nu acum.');
       steal(G, p, w.target, Math.max(0, Math.min(G.hands[w.target].length - 1, m.at | 0))); setWait(G, null); return YES;
     }
-    case 'label': {
-      if (!w || w.k !== 'peek' || w.who !== p) return no('nu acum');
-      if (m.k) {
-        const id = w.ids[m.at]; if (!id || !['bun', 'stricat'].includes(m.k)) return no('etichetă');
-        for (const q in G.labels) if (G.labels[q].by === p) delete G.labels[q];
-        G.labels[id] = { by: p, k: m.k }; note(G, { e: 'label', p, at: m.at, side: w.side, k: m.k });
-      }
-      setWait(G, null); return YES;
-    }
+    case 'seen': if (!w || w.k !== 'peek' || w.who !== p) return no('Nu acum.'); setWait(G, null); return YES;
     case 'lid': {
-      if (!w || w.k !== 'bum' || w.who !== p) return no('nu acum');
-      if (!has(G, p, 'capac')) return no('n-ai capac');
+      if (!w || w.k !== 'bum' || w.who !== p) return no('Nu acum.');
+      if (!has(G, p, 'capac')) return no('N-ai capac.');
       spend(G, p, 'capac'); note(G, { e: 'lid', p }); setWait(G, { k: 'hide', who: p, card: w.card, ms: TIME.hide }); return YES;
     }
     case 'hide': {
-      if (!w || w.k !== 'hide' || w.who !== p) return no('nu acum');
-      const at = Math.max(0, Math.min(G.shelf.length, m.at | 0));
-      G.shelf.splice(at, 0, w.card); G.labels = {};
-      for (const q of G.seats) if (q !== p) G.know[q] = {};
-      G.know[p][w.card.i] = 'bum'; note(G, { e: 'hide', p }, { [p]: at }); nextTurn(G); return YES;
+      if (!w || w.k !== 'hide' || w.who !== p) return no('Nu acum.');
+      const at = Math.max(0, Math.min(G.deck.length, m.at | 0));
+      G.deck.splice(at, 0, w.card); for (const q of G.seats) if (q !== p) G.know[q] = {};
+      G.know[p][w.card.i] = 'bum'; note(G, { e: 'hide', p }, { [p]: at }); oneDone(G); return YES;
     }
   }
-  return no('?');
+  return no('Nu acum.');
 }
 
-/* 'go' merge, 'stop' anulată, 'full' refuzată cu „Sunt sătul!”. */
-export function outcome(w) {
-  if (w.refuse) return w.refuse.nopes % 2 ? 'go' : 'full';
-  return w.nopes % 2 ? 'stop' : 'go';
-}
+/* 'go' merge, 'stop' e anulată. */
+export const outcome = w => w.nopes % 2 ? 'stop' : 'go';
 
-/* Cineva desface un borcan de la un capăt. */
-function open(G, p, side, pushed) {
-  const c = G.shelf.splice(endIndex(G, side), 1)[0]; delete G.labels[c.i]; for (const q of G.seats) delete G.know[q][c.i];
-  if (c.t === 'bum') {
-    const lid = has(G, p, 'capac'); note(G, { e: 'bum', p, side, pushed });
-    setWait(G, { k: 'bum', who: p, card: c, ms: lid ? TIME.lid : TIME.boom }); return;
-  }
-  G.hands[p].push(c); note(G, { e: 'take', p, side, pushed }, { [p]: c }); nextTurn(G);
+/* Cineva trage cartea de deasupra. */
+function draw(G, p) {
+  const c = G.deck.shift(); for (const q of G.seats) delete G.know[q][c.i];
+  if (c.t === 'bum') { note(G, { e: 'bum', p }); setWait(G, { k: 'bum', who: p, card: c, ms: has(G, p, 'capac') ? TIME.lid : TIME.boom }); return; }
+  G.hands[p].push(c); note(G, { e: 'take', p }, { [p]: c }); oneDone(G);
 }
 
 function steal(G, p, from, k) {
@@ -200,13 +177,13 @@ function steal(G, p, from, k) {
 export function timeout(G, rnd, choose) {
   if (G.phase !== 'play') return;
   const w = G.wait, any = n => Math.floor(rnd() * n);
-  if (!w) return apply(G, G.turn, { a: 'take', side: rnd() < .5 ? 'L' : 'R' }, rnd);
+  if (!w) return apply(G, G.turn, { a: 'take' }, rnd);
   switch (w.k) {
     case 'react': return settle(G, w, rnd);
-    case 'gifts': for (const p of [...w.from]) apply(G, p, { a: 'gift', id: choose ? choose(G, p) : G.hands[p][any(G.hands[p].length)].i }, rnd); return;
+    case 'gift': return apply(G, w.who, { a: 'gift', id: choose ? choose(G, w.who) : G.hands[w.who][any(G.hands[w.who].length)].i }, rnd);
     case 'pick': return apply(G, w.who, { a: 'pick', at: any(G.hands[w.target].length) }, rnd);
-    case 'peek': return apply(G, w.who, { a: 'label' }, rnd);
-    case 'hide': return apply(G, w.who, { a: 'hide', at: any(G.shelf.length + 1) }, rnd);
+    case 'peek': return apply(G, w.who, { a: 'seen' }, rnd);
+    case 'hide': return apply(G, w.who, { a: 'hide', at: any(G.deck.length + 1) }, rnd);
     case 'bum': {
       if (has(G, w.who, 'capac')) return apply(G, w.who, { a: 'lid' }, rnd);
       G.hands[w.who] = []; G.out.push(w.who); note(G, { e: 'dead', p: w.who }); nextTurn(G); return;
@@ -217,20 +194,17 @@ export function timeout(G, rnd, choose) {
 function settle(G, w, rnd) {
   const how = outcome(w), p = w.by; note(G, { e: how, p, act: w.act, to: w.target });
   if (how === 'stop') return setWait(G, null);
-  if (how === 'full') return nextTurn(G);
   switch (w.act) {
-    case 'satul': return nextTurn(G);
-    case 'maiia': return open(G, w.target, w.side, p);
-    case 'cutremur': shuffle(G.shelf, rnd); G.labels = {}; for (const q of G.seats) G.know[q] = {}; note(G, { e: 'quake', p }); return setWait(G, null);
+    case 'satul': return oneDone(G);
+    case 'maiia': return nextTurn(G, 2 + (G.pushed ? G.due : 0), true);
+    case 'cutremur': shuffle(G.deck, rnd); for (const q of G.seats) G.know[q] = {}; note(G, { e: 'quake', p }); return setWait(G, null);
     case 'lanterna': {
-      const n = Math.min(3, G.shelf.length), look = w.side === 'L' ? G.shelf.slice(0, n) : G.shelf.slice(-n).reverse();
-      for (const c of look) G.know[p][c.i] = c.t;
-      note(G, { e: 'peek', p, side: w.side, n }, { [p]: look.map(c => c.t) });
-      return setWait(G, { k: 'peek', who: p, side: w.side, ids: look.map(c => c.i), types: look.map(c => c.t), ms: TIME.peek });
+      const look = G.deck.slice(0, 3); for (const c of look) G.know[p][c.i] = c.t;
+      note(G, { e: 'peek', p, n: look.length }); return setWait(G, { k: 'peek', who: p, types: look.map(c => c.t), ms: TIME.peek });
     }
     case 'ziua': {
-      const from = alive(G).filter(q => q !== p && G.hands[q].length); note(G, { e: 'party', p });
-      return setWait(G, from.length ? { k: 'gifts', to: p, from, ms: TIME.gift } : null);
+      if (!isAlive(G, w.target) || !G.hands[w.target].length) return setWait(G, null);
+      return setWait(G, { k: 'gift', to: p, who: w.target, ms: TIME.gift });
     }
     case 'doi': {
       if (!isAlive(G, w.target) || !G.hands[w.target].length) return setWait(G, null);
@@ -254,21 +228,19 @@ export const clock = G => G.wait ? { id: 'w' + G.wait.id, ms: G.wait.ms } : { id
 
 /* Ce vede toată lumea. */
 export function publicView(G) {
-  const w = G.wait, idx = {}; G.shelf.forEach((c, i) => { idx[c.i] = i; });
+  const w = G.wait;
   return {
-    num: G.num, phase: G.phase, seats: G.seats, out: G.out, turn: G.turn, winner: G.winner,
+    num: G.num, phase: G.phase, seats: G.seats, out: G.out, turn: G.turn, due: G.due, winner: G.winner,
     count: Object.fromEntries(G.seats.map(p => [p, G.hands[p].length])),
-    shelf: G.shelf.length, bad: badLeft(G) + (w && w.card ? 1 : 0),
-    labels: Object.entries(G.labels).filter(([i]) => i in idx).map(([i, l]) => [idx[i], l.by, l.k]),
-    pile: G.pile.map(c => c.t),
-    wait: w && { id: w.id, k: w.k, ms: w.ms, by: w.by, who: w.who, act: w.act, types: w.k === 'peek' ? undefined : w.types, target: w.target, side: w.side, name: w.name, last: w.last, how: w.k === 'react' ? outcome(w) : undefined, to: w.to, from: w.from, n: w.k === 'peek' ? w.ids.length : undefined },
+    deck: G.deck.length, bad: badLeft(G) + (w && w.card ? 1 : 0), pile: G.pile.map(c => c.t),
+    wait: w && { id: w.id, k: w.k, ms: w.ms, by: w.by, who: w.who, act: w.act, types: w.k === 'peek' ? undefined : w.types, target: w.target, name: w.name, last: w.last, how: w.k === 'react' ? outcome(w) : undefined, to: w.to },
     tid: G.tid, ev: G.ev.map(({ x, ...e }) => e)
   };
 }
-/* Ce vede doar un jucător. */
+/* Ce vede doar un jucător. seen = cărțile din teanc pe care le știe: [poziția de sus, tipul]. */
 export function privateView(G, p) {
   if (!G.hands[p]) return null;
-  const seen = []; G.shelf.forEach((c, i) => { const t = G.know[p][c.i]; if (t) seen.push([i, t]); });
+  const seen = []; G.deck.forEach((c, i) => { const t = G.know[p][c.i]; if (t) seen.push([i, t]); });
   const x = {}; for (const e of G.ev) if (e.x && p in e.x) x[e.s] = e.x[p];
   return { me: G.hands[p], seen, x, peek: G.wait && G.wait.k === 'peek' && G.wait.who === p ? G.wait.types : undefined };
 }

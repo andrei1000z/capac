@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Capac, joc de cărți online pentru 2-8 prieteni",
+  "description": "Capac, joc de cărți online cu prietenii",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim.mjs 400"

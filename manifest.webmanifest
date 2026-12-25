@@ -1,7 +1,7 @@
 {
   "name": "Capac",
   "short_name": "Capac",
-  "description": "Joc de cărți online pentru 2–8 prieteni",
+  "description": "Joc de cărți online cu prietenii",
   "lang": "ro",
   "start_url": "./",
   "scope": "./",
